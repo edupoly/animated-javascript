@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JavaScript Closures Interactive Scope Tracer</title>
+<style>
+:root{
+  --bg:#07111f;--panel:#0d1a2b;--text:#eef5ff;--muted:#90a5bd;--line:#263b56;
+  --global:#4da3ff;--outer:#55d98a;--inner:#b794f4;--closure:#4fd1c5;--heap:#f6c85f;--console:#ff9a76;--tdz:#ff7a7a;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  background:
+    radial-gradient(circle at 8% 0%,rgba(77,163,255,.11),transparent 25%),
+    radial-gradient(circle at 90% 100%,rgba(183,148,244,.08),transparent 28%),
+    var(--bg);
+  color:var(--text);
+}
+.page{width:min(1420px,calc(100% - 24px));margin:auto;padding:26px 0 36px}
+.hero{display:flex;justify-content:space-between;gap:18px;align-items:flex-start;margin-bottom:16px}
+.eyebrow{font-size:12px;text-transform:uppercase;letter-spacing:1.5px;color:var(--closure);font-weight:900}
+h1{font-size:clamp(28px,4vw,46px);line-height:1.05;margin:7px 0 10px;letter-spacing:-1.3px}
+.subtitle{max-width:980px;color:var(--muted);line-height:1.65;margin:0}
+.pill{white-space:nowrap;border:1px solid var(--line);border-radius:999px;padding:9px 13px;background:#0a1626;color:var(--muted);font-size:13px}
+.note{border:1px solid rgba(79,209,197,.35);background:rgba(79,209,197,.07);border-radius:14px;padding:12px 14px;color:#bcd7d4;font-size:12px;line-height:1.6;margin-bottom:14px}
+.note strong{color:#f2fffd}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.tab{min-height:42px;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:#0b1727;color:#b8c7d8;font-weight:900;cursor:pointer}
+.tab.active{border-color:var(--closure);color:#eafffc;background:rgba(79,209,197,.09)}
+.lesson{border:1px solid var(--line);border-radius:22px;overflow:hidden;background:linear-gradient(180deg,rgba(255,255,255,.025),rgba(255,255,255,.01))}
+.top{padding:17px 19px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:1fr auto;gap:18px;align-items:center}
+.stepinfo{display:flex;gap:13px;align-items:flex-start}
+.stepno{width:45px;height:45px;border-radius:13px;display:grid;place-items:center;font-weight:900;background:linear-gradient(135deg,var(--global),var(--inner));color:#07111f;flex:none}
+.stitle{margin:0;font-size:19px}.sdesc{margin:5px 0 0;color:var(--muted);font-size:13px;line-height:1.55}
+.progress{width:220px;height:8px;border-radius:999px;overflow:hidden;background:#081321;border:1px solid #1b304b}.progress span{display:block;height:100%;background:linear-gradient(90deg,var(--global),var(--closure),var(--inner));transition:width .25s ease}
+.work{display:grid;grid-template-columns:.9fr 1.6fr;gap:14px;padding:16px}
+.card{border:1px solid var(--line);border-radius:17px;background:rgba(255,255,255,.018);overflow:hidden}
+.chead{padding:11px 13px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:8px;align-items:center}
+.chead strong{font-size:13px}.chead span{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.8px}
+.code{margin:0;padding:13px;min-height:505px;white-space:pre-wrap;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px;line-height:1.72;color:#afc2d6}
+.line{display:block;padding:1px 6px;border-radius:5px}.line.active{color:#fff;background:rgba(77,163,255,.14);box-shadow:inset 3px 0 0 var(--global)}
+.visual{padding:12px;overflow-x:auto}
+.scope-grid{min-width:930px;display:grid;grid-template-columns:1fr 46px 1fr 46px 1fr 46px 1fr;align-items:stretch}
+.scopebox{--c:var(--global);border:1px solid var(--line);border-radius:15px;background:#091522;padding:11px;min-height:180px;transition:.2s}
+.scopebox.active{box-shadow:inset 0 0 0 2px var(--c),0 0 20px color-mix(in srgb,var(--c) 16%,transparent);transform:translateY(-2px)}
+.scopebox.global{--c:var(--global)}.scopebox.outer{--c:var(--outer)}.scopebox.inner{--c:var(--inner)}.scopebox.closure{--c:var(--closure)}
+.scopebox h3{font-size:13px;margin:0}.scopebox p{font-size:10px;color:var(--muted);line-height:1.45;margin:4px 0 0}
+.title{display:flex;gap:7px;align-items:center;margin-bottom:5px}.dot{width:9px;height:9px;border-radius:50%;background:var(--c)}
+.arrow{display:grid;place-items:center;color:#657e9a;font-size:22px;font-weight:900}.arrow.active{color:var(--closure);text-shadow:0 0 12px rgba(79,209,197,.35)}
+.items{display:flex;flex-direction:column;gap:5px;margin-top:9px;min-height:72px}
+.item{border:1px solid #29405c;border-radius:7px;background:#0d1c2f;padding:6px 7px;font-family:ui-monospace,monospace;font-size:10px;color:#dce8f5;display:flex;justify-content:space-between;gap:8px}
+.item.closure-ref{border-color:rgba(79,209,197,.45);color:#bff7f0}.item.heap-ref{border-color:rgba(246,200,95,.45);color:#ffe0a0}
+.lexical-chain{margin-top:10px;border:1px solid var(--line);border-radius:14px;background:#081522;padding:10px}
+.lexical-chain h4{margin:0 0 7px;font-size:11px;color:#e8f2fb}
+.chain{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+.chain span{padding:6px 8px;border:1px solid #29415f;border-radius:999px;background:#0d1c2f;font-size:10px;color:#c9d7e7}
+.chain b{color:var(--closure)}
+.lower{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.console,.explain{border:1px solid var(--line);border-radius:13px;background:#08121f;overflow:hidden}
+.head{padding:8px 10px;border-bottom:1px solid var(--line);font-size:11px;font-weight:900}.console .head{color:var(--console)}
+.body{padding:10px;min-height:105px;color:var(--muted);font-size:11px;line-height:1.62}.console .body{font-family:ui-monospace,monospace;white-space:pre-wrap;color:#dce7f3}
+.controls{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:14px 16px;border-top:1px solid var(--line)}
+.right{display:flex;gap:9px;flex-wrap:wrap}
+.btn{min-height:43px;padding:9px 15px;border-radius:10px;border:1px solid #2b425e;background:#0d1b2d;color:#e5eef8;font-weight:800;cursor:pointer}
+.btn.primary{background:linear-gradient(135deg,var(--global),var(--inner));color:#07111f;border:0}.btn.prev{border-color:var(--global);background:rgba(77,163,255,.08)}.btn:disabled{opacity:.4;cursor:not-allowed}
+.rules{padding:0 16px 16px;display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+.rule{border:1px solid var(--line);border-radius:12px;padding:10px;background:#091522;color:var(--muted);font-size:10px;line-height:1.5}.rule b{display:block;color:#eef5ff;margin-bottom:3px}
+@media(max-width:980px){.work{grid-template-columns:1fr}.hero{flex-direction:column}.top{grid-template-columns:1fr}.progress{width:160px}.rules{grid-template-columns:1fr 1fr}}
+@media(max-width:540px){.rules{grid-template-columns:1fr}.page{width:min(100% - 16px,1420px)}}
+</style>
+</head>
+<body>
+<main class="page">
+<section class="hero">
+  <div>
+    <div class="eyebrow">JavaScript Closures • Interactive Scope Tracer</div>
+    <h1>How Closures Preserve Outer Variables</h1>
+    <p class="subtitle">Trace lexical scope, returned functions, preserved variables, independent closure instances, and the classic loop-capture difference between <code>var</code> and <code>let</code>.</p>
+  </div>
+  <div class="pill">Step <span id="sn">1</span> / <span id="st">1</span></div>
+</section>
+
+<div class="note">
+  <strong>Core idea:</strong> a closure is a function together with access to the lexical environment where that function was created. 
+  The outer function may finish, but referenced variables can remain reachable because the returned inner function still needs them.
+</div>
+
+<div class="tabs" id="tabs"></div>
+
+<section class="lesson">
+  <div class="top">
+    <div class="stepinfo">
+      <div class="stepno" id="badge">1</div>
+      <div><h2 class="stitle" id="title"></h2><p class="sdesc" id="desc"></p></div>
+    </div>
+    <div class="progress"><span id="bar"></span></div>
+  </div>
+
+  <div class="work">
+    <section class="card">
+      <div class="chead"><strong>Example Code</strong><span id="phase">Execution</span></div>
+      <pre class="code" id="code"></pre>
+    </section>
+
+    <section class="card">
+      <div class="chead"><strong>Scope & Closure View</strong><span id="exampleLabel">Basic Closure</span></div>
+      <div class="visual">
+        <div class="scope-grid">
+          <section class="scopebox global" id="globalBox">
+            <div class="title"><span class="dot"></span><h3>Global Scope</h3></div>
+            <p>Bindings that survive for the script/module lifetime.</p>
+            <div class="items" id="globalItems"></div>
+          </section>
+
+          <div class="arrow" id="a1">→</div>
+
+          <section class="scopebox outer" id="outerBox">
+            <div class="title"><span class="dot"></span><h3>Outer Function Scope</h3></div>
+            <p>Local bindings created when the outer function executes.</p>
+            <div class="items" id="outerItems"></div>
+          </section>
+
+          <div class="arrow" id="a2">→</div>
+
+          <section class="scopebox inner" id="innerBox">
+            <div class="title"><span class="dot"></span><h3>Inner Function Scope</h3></div>
+            <p>Current local bindings of the inner function call.</p>
+            <div class="items" id="innerItems"></div>
+          </section>
+
+          <div class="arrow" id="a3">→</div>
+
+          <section class="scopebox closure" id="closureBox">
+            <div class="title"><span class="dot"></span><h3>Closure / Preserved Environment</h3></div>
+            <p>Outer bindings still reachable because the inner function references them.</p>
+            <div class="items" id="closureItems"></div>
+          </section>
+        </div>
+
+        <div class="lexical-chain">
+          <h4>Lexical Lookup Chain</h4>
+          <div class="chain" id="chain"></div>
+        </div>
+
+        <div class="lower">
+          <section class="console"><div class="head">Console Output</div><div class="body" id="console"></div></section>
+          <section class="explain"><div class="head">What is happening?</div><div class="body" id="explain"></div></section>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="controls">
+    <button class="btn prev" id="prev" type="button">← Previous</button>
+    <div class="right">
+      <button class="btn" id="restart" type="button">Restart Example</button>
+      <button class="btn primary" id="next" type="button">Next →</button>
+    </div>
+  </div>
+
+  <div class="rules">
+    <div class="rule"><b>Lexical scope</b>A function resolves variables based on where it was defined, not where it is later called.</div>
+    <div class="rule"><b>Closure keeps access</b>If an inner function still references an outer variable, that binding can remain reachable after the outer call returns.</div>
+    <div class="rule"><b>Each outer call can create a new closure</b>Factory functions can produce independent preserved environments.</div>
+    <div class="rule"><b>var vs let in loops</b><code>var</code> can lead callbacks to share one binding; <code>let</code> can create a fresh per-iteration binding.</div>
+  </div>
+</section>
+</main>
+
+<script>
+const lessons=[
+{
+ name:"1. Basic Closure",
+ label:"Returned Function",
+ code:[
+  'function outer() {',
+  '  let message = "Hello";',
+  '',
+  '  function inner() {',
+  '    console.log(message);',
+  '  }',
+  '',
+  '  return inner;',
+  '}',
+  '',
+  'const fn = outer();',
+  'fn();'
+ ],
+ steps:[
+  {line:0,title:"Create outer function",desc:"The global binding outer refers to a function object.",phase:"Setup",active:"global",global:["outer → Function#1"],outer:[],inner:[],closure:[],chain:["Global"],out:"",explain:"The function declaration is created in global scope. No closure over message exists yet because outer() has not executed."},
+  {line:10,title:"Call outer()",desc:"A new outer function scope is created.",phase:"Outer Call",active:"outer",global:["outer → Function#1","fn = <pending>"],outer:["message = <uninitialized>","inner → Function#2"],inner:[],closure:[],chain:["outer scope","Global"],out:"",explain:"Calling outer() creates local bindings for this invocation."},
+  {line:1,title:'Initialize message = "Hello"',desc:"The outer local variable now contains the string.",phase:"Outer Execution",active:"outer",global:["outer → Function#1","fn = <pending>"],outer:['message = "Hello"',"inner → Function#2"],inner:[],closure:[],chain:["outer scope","Global"],out:"",explain:"inner was defined inside this lexical scope, so its variable lookup chain includes the outer scope."},
+  {line:3,title:"Create inner function with lexical reference",desc:"inner remembers the environment in which it was created.",phase:"Function Creation",active:"inner",global:["outer → Function#1","fn = <pending>"],outer:['message = "Hello"',"inner → Function#2"],inner:["Function#2 created"],closure:['message = "Hello"'],chain:["inner scope","outer scope","Global"],out:"",explain:"This is the essential closure relationship: Function#2 has access to the outer lexical environment containing message."},
+  {line:7,title:"Return inner",desc:"outer() returns Function#2.",phase:"Return",active:"closure",global:["outer → Function#1","fn → Function#2"],outer:["outer call finishing"],inner:["Function#2 returned"],closure:['message = "Hello"'],chain:["Function#2","preserved outer env","Global"],out:"",explain:"The outer execution context is about to disappear from the call stack, but message remains reachable through Function#2."},
+  {line:10,title:"outer() has finished",desc:"fn now stores the returned inner function.",phase:"After Return",active:"closure",global:["outer → Function#1","fn → Function#2"],outer:[],inner:[],closure:['message = "Hello"'],chain:["fn / Function#2","preserved outer env","Global"],out:"",explain:"This is why closures are useful: function-local state can outlive the original function call."},
+  {line:11,title:"Call fn()",desc:"The returned inner function executes later.",phase:"Inner Call",active:"inner",global:["outer → Function#1","fn → Function#2"],outer:[],inner:["inner() execution"],closure:['message = "Hello"'],chain:["inner()","preserved outer env","Global"],out:"",explain:"inner() has no local variable named message, so lexical lookup moves outward to the preserved environment."},
+  {line:4,title:"Resolve message through closure",desc:'message is found in the preserved outer environment and "Hello" is printed.',phase:"Closure Lookup",active:"closure",global:["outer → Function#1","fn → Function#2"],outer:[],inner:["console.log(message)"],closure:['message = "Hello"'],chain:["inner()","closure: message","Global"],out:"Hello",explain:"The function resolves message according to where inner was defined, not where fn() is called."}
+ ]
+},
+{
+ name:"2. Counter Closure",
+ label:"Private State",
+ code:[
+  'function makeCounter() {',
+  '  let count = 0;',
+  '',
+  '  return function () {',
+  '    count++;',
+  '    return count;',
+  '  };',
+  '}',
+  '',
+  'const counter = makeCounter();',
+  'console.log(counter());',
+  'console.log(counter());'
+ ],
+ steps:[
+  {line:9,title:"Call makeCounter()",desc:"A new outer scope is created for this counter instance.",phase:"Factory Call",active:"outer",global:["makeCounter → Function#1","counter = <pending>"],outer:["count = <uninitialized>"],inner:[],closure:[],chain:["makeCounter scope","Global"],out:"",explain:"Every call to makeCounter() gets its own count binding."},
+  {line:1,title:"Initialize count = 0",desc:"The counter state starts at zero.",phase:"Outer Execution",active:"outer",global:["makeCounter → Function#1"],outer:["count = 0"],inner:[],closure:[],chain:["makeCounter scope","Global"],out:"",explain:"count is local, so outside code cannot access it directly."},
+  {line:3,title:"Return anonymous inner function",desc:"The returned function closes over count.",phase:"Closure Creation",active:"closure",global:["counter → Function#2"],outer:["factory call returning"],inner:["Function#2"],closure:["count = 0"],chain:["Function#2","closure: count","Global"],out:"",explain:"counter now points to a function that still has access to count."},
+  {line:10,title:"First counter() call",desc:"The inner function runs and accesses the preserved count.",phase:"Inner Call",active:"inner",global:["counter → Function#2"],outer:[],inner:["counter()"],closure:["count = 0"],chain:["counter()","closure: count","Global"],out:"",explain:"count is not recreated for each inner call; the same preserved binding is reused."},
+  {line:4,title:"Increment count",desc:"The preserved binding changes from 0 to 1.",phase:"Closure Mutation",active:"closure",global:["counter → Function#2"],outer:[],inner:["counter()"],closure:["count = 1"],chain:["counter()","closure: count","Global"],out:"",explain:"Closure state is mutable because the closure keeps access to the same count binding."},
+  {line:10,title:"Print first result",desc:"The first call returns 1.",phase:"Output",active:"global",global:["counter → Function#2"],outer:[],inner:[],closure:["count = 1"],chain:["counter function","closure: count","Global"],out:"1",explain:"The closure preserves count = 1 for future calls."},
+  {line:11,title:"Second counter() call",desc:"The same closure is used again.",phase:"Inner Call",active:"inner",global:["counter → Function#2"],outer:[],inner:["counter()"],closure:["count = 1"],chain:["counter()","closure: count","Global"],out:"1",explain:"This is the same Function#2 and the same preserved count binding."},
+  {line:4,title:"Increment count again",desc:"count changes from 1 to 2.",phase:"Closure Mutation",active:"closure",global:["counter → Function#2"],outer:[],inner:["counter()"],closure:["count = 2"],chain:["counter()","closure: count","Global"],out:"1",explain:"The state survives because it is reachable through the closure."},
+  {line:11,title:"Print second result",desc:"The second call returns 2.",phase:"Output",active:"global",global:["counter → Function#2"],outer:[],inner:[],closure:["count = 2"],chain:["counter function","closure: count","Global"],out:"1\n2",explain:"This is a common pattern for private state in JavaScript."}
+ ]
+},
+{
+ name:"3. Independent Closures",
+ label:"Two Counter Instances",
+ code:[
+  'function makeCounter() {',
+  '  let count = 0;',
+  '  return () => ++count;',
+  '}',
+  '',
+  'const a = makeCounter();',
+  'const b = makeCounter();',
+  '',
+  'console.log(a());',
+  'console.log(a());',
+  'console.log(b());'
+ ],
+ steps:[
+  {line:5,title:"Create closure A",desc:"The first makeCounter() call creates Environment A.",phase:"Factory A",active:"closure",global:["a → Function#A"],outer:[],inner:[],closure:["Environment A: count = 0"],chain:["a","Env A","Global"],out:"",explain:"Factory call #1 creates its own count binding."},
+  {line:6,title:"Create closure B",desc:"The second call creates a completely separate Environment B.",phase:"Factory B",active:"closure",global:["a → Function#A","b → Function#B"],outer:[],inner:[],closure:["Environment A: count = 0","Environment B: count = 0"],chain:["a → Env A","b → Env B","Global"],out:"",explain:"Even though both functions came from the same factory code, they close over different invocation environments."},
+  {line:8,title:"Call a()",desc:"Function A increments only Environment A.",phase:"Use A",active:"closure",global:["a → Function#A","b → Function#B"],outer:[],inner:["Function#A"],closure:["Environment A: count = 1","Environment B: count = 0"],chain:["a()","Env A","Global"],out:"1",explain:"b's count is untouched."},
+  {line:9,title:"Call a() again",desc:"Environment A continues from its previous state.",phase:"Use A",active:"closure",global:["a → Function#A","b → Function#B"],outer:[],inner:["Function#A"],closure:["Environment A: count = 2","Environment B: count = 0"],chain:["a()","Env A","Global"],out:"1\n2",explain:"Closure A remembers its own count = 1 and increments it to 2."},
+  {line:10,title:"Call b()",desc:"Environment B still starts from zero.",phase:"Use B",active:"closure",global:["a → Function#A","b → Function#B"],outer:[],inner:["Function#B"],closure:["Environment A: count = 2","Environment B: count = 1"],chain:["b()","Env B","Global"],out:"1\n2\n1",explain:"Independent outer invocations create independent closure state."}
+ ]
+},
+{
+ name:"4. var vs let Loop",
+ label:"Loop Capture",
+ code:[
+  'for (var i = 0; i < 3; i++) {',
+  '  setTimeout(() => console.log(i), 0);',
+  '}',
+  '',
+  'for (let j = 0; j < 3; j++) {',
+  '  setTimeout(() => console.log(j), 0);',
+  '}'
+ ],
+ steps:[
+  {line:0,title:"Start var loop",desc:"var creates one shared i binding for the loop.",phase:"var Loop",active:"outer",global:["i = 0"],outer:["shared loop binding: i"],inner:[],closure:[],chain:["callbacks","shared i","Global"],out:"",explain:"All timer callbacks created by this loop close over the same i binding."},
+  {line:1,title:"Create 3 callbacks sharing i",desc:"Each callback references the same variable.",phase:"var Capture",active:"closure",global:["i eventually becomes 3"],outer:[],inner:["callback#1","callback#2","callback#3"],closure:["shared i binding"],chain:["callback#1/#2/#3","same i","Global"],out:"",explain:"The callbacks do not copy the current numeric value; they reference the binding itself."},
+  {line:0,title:"var loop completes",desc:"The single i binding is now 3.",phase:"var Complete",active:"closure",global:["i = 3"],outer:[],inner:[],closure:["shared i = 3"],chain:["timer callbacks","shared i = 3","Global"],out:"",explain:"When the callbacks later run, they all read the same final value."},
+  {line:1,title:"var callbacks execute",desc:"All three callbacks print 3.",phase:"var Output",active:"closure",global:["i = 3"],outer:[],inner:["callback#1","#2","#3"],closure:["shared i = 3"],chain:["callbacks","shared i","Global"],out:"3\n3\n3",explain:"This is the classic shared-binding closure behavior with var."},
+  {line:4,title:"Start let loop",desc:"let creates a fresh binding for each iteration.",phase:"let Loop",active:"outer",global:["i = 3"],outer:["iteration j=0","iteration j=1","iteration j=2"],inner:[],closure:[],chain:["each callback","its iteration binding","Outer"],out:"3\n3\n3",explain:"Each iteration has a distinct j binding."},
+  {line:5,title:"Create callbacks with separate j bindings",desc:"The three callbacks capture 0, 1, and 2 through separate environments.",phase:"let Capture",active:"closure",global:["i = 3"],outer:[],inner:["callbackA","callbackB","callbackC"],closure:["Env A: j = 0","Env B: j = 1","Env C: j = 2"],chain:["callbackA→j0","callbackB→j1","callbackC→j2"],out:"3\n3\n3",explain:"The important difference is not merely 'let remembers values'; each iteration gets its own lexical binding."},
+  {line:5,title:"let callbacks execute",desc:"The callbacks print 0, 1, and 2.",phase:"let Output",active:"closure",global:["i = 3"],outer:[],inner:["callbackA","#B","#C"],closure:["j=0","j=1","j=2"],chain:["three callbacks","three environments"],out:"3\n3\n3\n0\n1\n2",explain:"Separate per-iteration bindings produce the expected values."}
+ ]
+}
+];
+
+let lessonIndex=0,stepIndex=0;
+const $=id=>document.getElementById(id);
+
+function renderTabs(){
+ const tabs=$("tabs");tabs.innerHTML="";
+ lessons.forEach((l,i)=>{
+  const b=document.createElement("button");
+  b.type="button";b.className="tab"+(i===lessonIndex?" active":"");b.textContent=l.name;
+  b.addEventListener("click",()=>{lessonIndex=i;stepIndex=0;renderTabs();render()});
+  tabs.appendChild(b);
+ });
+}
+function renderCode(lines,activeLine){
+ const el=$("code");el.innerHTML="";
+ lines.forEach((v,n)=>{const s=document.createElement("span");s.className="line"+(n===activeLine?" active":"");s.textContent=(n+1).toString().padStart(2," ")+"  "+v;el.appendChild(s)});
+}
+function fill(id,arr){
+ const el=$(id);el.innerHTML="";
+ (arr||[]).forEach(v=>{const d=document.createElement("div");d.className="item"+(String(v).includes("Environment")||String(v).includes("closure")?" closure-ref":"")+(String(v).includes("Function#")?" heap-ref":"");d.textContent=v;el.appendChild(d)});
+}
+function renderChain(arr){
+ const el=$("chain");el.innerHTML="";
+ (arr||[]).forEach((v,i)=>{const s=document.createElement("span");s.innerHTML=(i>0?"<b>←</b> ":"")+v;el.appendChild(s)});
+}
+function render(){
+ const l=lessons[lessonIndex],s=l.steps[stepIndex];
+ $("sn").textContent=stepIndex+1;$("st").textContent=l.steps.length;$("badge").textContent=stepIndex+1;
+ $("title").textContent=s.title;$("desc").textContent=s.desc;$("phase").textContent=s.phase;$("exampleLabel").textContent=l.label;
+ $("bar").style.width=((stepIndex+1)/l.steps.length*100)+"%";
+ renderCode(l.code,s.line);fill("globalItems",s.global);fill("outerItems",s.outer);fill("innerItems",s.inner);fill("closureItems",s.closure);renderChain(s.chain);
+ $("console").textContent=s.out||"(no output yet)";$("explain").textContent=s.explain;
+ $("globalBox").classList.toggle("active",s.active==="global");$("outerBox").classList.toggle("active",s.active==="outer");$("innerBox").classList.toggle("active",s.active==="inner");$("closureBox").classList.toggle("active",s.active==="closure");
+ $("a1").classList.toggle("active",["outer","inner","closure"].includes(s.active));$("a2").classList.toggle("active",["inner","closure"].includes(s.active));$("a3").classList.toggle("active",s.active==="closure");
+ $("prev").disabled=stepIndex===0;$("next").disabled=stepIndex===l.steps.length-1;$("next").textContent=stepIndex===l.steps.length-1?"Completed ✓":"Next →";
+}
+$("next").addEventListener("click",()=>{if(stepIndex<lessons[lessonIndex].steps.length-1){stepIndex++;render()}});
+$("prev").addEventListener("click",()=>{if(stepIndex>0){stepIndex--;render()}});
+$("restart").addEventListener("click",()=>{stepIndex=0;render()});
+document.addEventListener("keydown",e=>{if(e.key==="ArrowRight"&&stepIndex<lessons[lessonIndex].steps.length-1){stepIndex++;render()}if(e.key==="ArrowLeft"&&stepIndex>0){stepIndex--;render()}});
+renderTabs();render();
+</script>
+</body>
+</html>

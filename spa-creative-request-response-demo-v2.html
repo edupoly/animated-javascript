@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SPA Request–Response Visualizer</title>
+  <style>
+    :root{
+      --bg:#08111f;
+      --panel:#0f1b2d;
+      --panel2:#13243b;
+      --text:#f8fafc;
+      --muted:#9fb0c5;
+      --line:#2c415e;
+      --blue:#4da3ff;
+      --cyan:#4fd1c5;
+      --green:#55d98a;
+      --yellow:#f6c85f;
+      --purple:#b794f4;
+      --red:#ff7a7a;
+      --white:#ffffff;
+      --shadow:0 18px 50px rgba(0,0,0,.28);
+    }
+
+    *{box-sizing:border-box}
+
+    body{
+      margin:0;
+      font-family:Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background:
+        radial-gradient(circle at top left, rgba(77,163,255,.10), transparent 28%),
+        radial-gradient(circle at bottom right, rgba(183,148,244,.08), transparent 25%),
+        var(--bg);
+      color:var(--text);
+      min-height:100vh;
+    }
+
+    .page{
+      width:min(1240px, calc(100% - 28px));
+      margin:0 auto;
+      padding:28px 0 34px;
+    }
+
+    .hero{
+      display:flex;
+      justify-content:space-between;
+      gap:18px;
+      align-items:flex-start;
+      margin-bottom:18px;
+    }
+
+    .hero h1{
+      margin:6px 0 8px;
+      font-size:clamp(28px,4vw,48px);
+      line-height:1.05;
+      letter-spacing:-1.5px;
+    }
+
+    .eyebrow{
+      color:var(--cyan);
+      text-transform:uppercase;
+      letter-spacing:1.6px;
+      font-size:12px;
+      font-weight:800;
+    }
+
+    .subtitle{
+      max-width:800px;
+      color:var(--muted);
+      line-height:1.65;
+      margin:0;
+    }
+
+    .badge{
+      border:1px solid var(--line);
+      background:rgba(255,255,255,.03);
+      padding:10px 14px;
+      border-radius:999px;
+      color:var(--muted);
+      font-size:13px;
+      white-space:nowrap;
+    }
+
+    .stage{
+      background:linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,.015));
+      border:1px solid var(--line);
+      border-radius:22px;
+      box-shadow:var(--shadow);
+      overflow:hidden;
+    }
+
+    .stage-top{
+      display:grid;
+      grid-template-columns:1fr auto;
+      gap:20px;
+      padding:18px 20px 14px;
+      border-bottom:1px solid var(--line);
+      align-items:center;
+    }
+
+    .step-meta{
+      display:flex;
+      align-items:center;
+      gap:14px;
+      min-width:0;
+    }
+
+    .step-no{
+      width:46px;height:46px;
+      display:grid;place-items:center;
+      border-radius:14px;
+      background:linear-gradient(135deg,var(--blue),var(--purple));
+      color:#06111f;
+      font-weight:900;
+      flex:0 0 auto;
+    }
+
+    .step-title{
+      margin:0;
+      font-size:19px;
+    }
+
+    .step-desc{
+      margin:4px 0 0;
+      color:var(--muted);
+      font-size:14px;
+      line-height:1.55;
+    }
+
+    .progress{
+      width:220px;
+      height:8px;
+      background:#0a1422;
+      border:1px solid #1d3049;
+      border-radius:999px;
+      overflow:hidden;
+    }
+
+    .progress > span{
+      display:block;
+      height:100%;
+      width:7.14%;
+      background:linear-gradient(90deg,var(--cyan),var(--blue),var(--purple));
+      transition:width .3s ease;
+    }
+
+    .arch-wrap{
+      padding:22px;
+    }
+
+    .zone-labels{
+      display:grid;
+      grid-template-columns:1.2fr 1fr 1fr;
+      gap:12px;
+      margin-bottom:10px;
+      font-size:11px;
+      font-weight:800;
+      text-transform:uppercase;
+      letter-spacing:1.3px;
+      color:#7890aa;
+    }
+
+    .zone-labels div:nth-child(1){text-align:left}
+    .zone-labels div:nth-child(2){text-align:center}
+    .zone-labels div:nth-child(3){text-align:right}
+
+    .architecture{
+      position:relative;
+      display:grid;
+      grid-template-columns:1.1fr 64px .95fr 64px .85fr 64px 1.05fr 64px .9fr;
+      gap:14px;
+      align-items:stretch;
+      min-width:980px;
+    }
+
+    .arch-scroll{
+      overflow-x:auto;
+      padding-bottom:6px;
+    }
+
+    .node{
+      position:relative;
+      border:1px solid var(--line);
+      border-radius:18px;
+      padding:16px;
+      background:linear-gradient(180deg, rgba(255,255,255,.025), rgba(255,255,255,.01));
+      min-height:170px;
+      transition:.25s ease;
+    }
+
+    .node::before{
+      content:"";
+      position:absolute;
+      inset:0;
+      border-radius:18px;
+      pointer-events:none;
+      opacity:0;
+      box-shadow:inset 0 0 0 2px var(--node-color, var(--blue)), 0 0 28px color-mix(in srgb, var(--node-color, var(--blue)) 30%, transparent);
+      transition:.25s ease;
+    }
+
+    .node.active{
+      transform:translateY(-3px);
+      background:linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.018));
+    }
+
+    .node.active::before{opacity:1}
+
+    .node.frontend{--node-color:var(--purple)}
+    .node.browser{--node-color:var(--blue)}
+    .node.api{--node-color:var(--cyan)}
+    .node.backend{--node-color:var(--yellow)}
+    .node.db{--node-color:var(--green)}
+
+    .node-icon{
+      width:42px;height:42px;
+      display:grid;place-items:center;
+      border-radius:12px;
+      background:#0b1727;
+      border:1px solid var(--line);
+      font-size:23px;
+      margin-bottom:12px;
+    }
+
+    .node h3{
+      margin:0;
+      font-size:17px;
+    }
+
+    .node p{
+      margin:6px 0 0;
+      font-size:13px;
+      line-height:1.5;
+      color:var(--muted);
+    }
+
+    .tech{
+      margin-top:12px;
+      display:inline-block;
+      padding:6px 8px;
+      border-radius:8px;
+      background:#0b1727;
+      border:1px solid #203553;
+      color:#afc0d6;
+      font-size:11px;
+    }
+
+
+    .comm-arrow{
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      justify-content:center;
+      gap:6px;
+      color:#607995;
+      font-weight:900;
+      transition:.25s ease;
+      min-width:0;
+    }
+
+    .comm-arrow .arrow-main{
+      font-size:30px;
+      line-height:1;
+    }
+
+    .comm-arrow .arrow-sub{
+      font-size:9px;
+      line-height:1.2;
+      text-align:center;
+      text-transform:uppercase;
+      letter-spacing:.7px;
+      color:#6f88a3;
+      font-weight:800;
+    }
+
+    .comm-arrow.active{
+      color:var(--cyan);
+      transform:scale(1.08);
+      text-shadow:0 0 14px rgba(79,209,197,.35);
+    }
+
+    .comm-arrow.returning{
+      color:var(--green);
+      transform:scale(1.08);
+      text-shadow:0 0 14px rgba(85,217,138,.35);
+    }
+
+    .comm-arrow.active .arrow-sub{color:var(--cyan)}
+    .comm-arrow.returning .arrow-sub{color:var(--green)}
+
+    .lane{
+      margin-top:18px;
+      position:relative;
+      height:110px;
+      border-top:1px dashed #29415f;
+      border-bottom:1px dashed #29415f;
+      background:linear-gradient(90deg, rgba(183,148,244,.04), rgba(77,163,255,.04), rgba(79,209,197,.03), rgba(246,200,95,.03), rgba(85,217,138,.03));
+      overflow:hidden;
+    }
+
+    .lane-label{
+      position:absolute;
+      top:8px;
+      left:12px;
+      color:#7f94aa;
+      text-transform:uppercase;
+      font-size:10px;
+      font-weight:800;
+      letter-spacing:1.1px;
+    }
+
+    .route{
+      position:absolute;
+      left:2.5%;
+      right:2.5%;
+      top:52px;
+      height:2px;
+      background:#243a58;
+    }
+
+    .route::after{
+      content:"";
+      position:absolute;
+      right:-1px;
+      top:-4px;
+      border-left:8px solid #243a58;
+      border-top:5px solid transparent;
+      border-bottom:5px solid transparent;
+    }
+
+    .packet{
+      position:absolute;
+      top:34px;
+      width:110px;
+      min-height:38px;
+      padding:8px 10px;
+      border-radius:11px;
+      font-size:11px;
+      line-height:1.25;
+      font-weight:800;
+      text-align:center;
+      display:grid;
+      place-items:center;
+      border:1px solid;
+      background:#0b1727;
+      transition:left .4s ease, border-color .25s, color .25s, box-shadow .25s;
+      box-shadow:0 8px 20px rgba(0,0,0,.25);
+    }
+
+    .packet.forward{
+      color:var(--cyan);
+      border-color:rgba(79,209,197,.55);
+      box-shadow:0 0 20px rgba(79,209,197,.12);
+    }
+
+    .packet.return{
+      color:var(--green);
+      border-color:rgba(85,217,138,.55);
+      box-shadow:0 0 20px rgba(85,217,138,.12);
+    }
+
+    .lower{
+      display:grid;
+      grid-template-columns:1.15fr .85fr;
+      gap:16px;
+      margin-top:16px;
+    }
+
+    .card{
+      border:1px solid var(--line);
+      border-radius:18px;
+      background:rgba(255,255,255,.02);
+      overflow:hidden;
+    }
+
+    .card-head{
+      padding:13px 15px;
+      border-bottom:1px solid var(--line);
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      gap:10px;
+    }
+
+    .card-head strong{font-size:14px}
+    .mini{
+      color:var(--muted);
+      font-size:11px;
+    }
+
+    .browser-window{
+      margin:14px;
+      border:1px solid #253a56;
+      border-radius:14px;
+      overflow:hidden;
+      background:#0b1524;
+    }
+
+    .browser-bar{
+      display:flex;
+      align-items:center;
+      gap:7px;
+      padding:9px 10px;
+      border-bottom:1px solid #20334d;
+      background:#0d1929;
+    }
+
+    .dot{width:8px;height:8px;border-radius:50%;background:#304760}
+    .address{
+      margin-left:8px;
+      flex:1;
+      padding:6px 8px;
+      border-radius:7px;
+      background:#091220;
+      color:#7f94aa;
+      font-size:10px;
+      border:1px solid #1b2e48;
+    }
+
+    .screen{
+      padding:16px;
+      min-height:170px;
+    }
+
+    .screen-row{
+      display:flex;
+      justify-content:space-between;
+      gap:10px;
+      align-items:center;
+      margin-bottom:12px;
+    }
+
+    .load-btn{
+      border:0;
+      border-radius:9px;
+      padding:9px 12px;
+      background:linear-gradient(135deg,var(--blue),var(--cyan));
+      color:#07111f;
+      font-weight:900;
+      cursor:pointer;
+    }
+
+    .screen-content{
+      min-height:92px;
+      border:1px dashed #2a405d;
+      border-radius:11px;
+      padding:12px;
+      color:#9db0c5;
+      font-size:13px;
+    }
+
+    .student{
+      display:grid;
+      grid-template-columns:40px 1fr 1fr;
+      gap:8px;
+      padding:8px 9px;
+      border:1px solid #21344f;
+      border-radius:8px;
+      margin-bottom:7px;
+      color:#dce6f2;
+      background:#0d1929;
+    }
+
+    pre{
+      margin:0;
+      padding:15px;
+      min-height:238px;
+      white-space:pre-wrap;
+      font-size:12px;
+      color:#c9d6e5;
+      line-height:1.55;
+      font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    }
+
+    .controls{
+      display:flex;
+      justify-content:space-between;
+      gap:12px;
+      align-items:center;
+      margin-top:16px;
+      flex-wrap:wrap;
+    }
+
+    .controls .right{display:flex;gap:10px;flex-wrap:wrap}
+
+    .btn{
+      min-height:44px;
+      border-radius:11px;
+      padding:10px 16px;
+      border:1px solid #2a405d;
+      background:#101c2d;
+      color:#e6eef8;
+      font-weight:800;
+      cursor:pointer;
+    }
+
+    .btn.primary{
+      background:linear-gradient(135deg,var(--blue),var(--purple));
+      color:#07111f;
+      border-color:transparent;
+    }
+
+    .btn:disabled{
+      opacity:.4;
+      cursor:not-allowed;
+    }
+
+    .legend{
+      margin-top:16px;
+      display:grid;
+      grid-template-columns:1fr 1fr;
+      gap:12px;
+    }
+
+    .legend-box{
+      padding:13px 14px;
+      border-radius:14px;
+      border:1px solid var(--line);
+      background:rgba(255,255,255,.018);
+      font-size:13px;
+      color:var(--muted);
+    }
+
+    .legend-box strong{color:var(--text)}
+
+    @media(max-width:850px){
+      .lower{grid-template-columns:1fr}
+      .hero{flex-direction:column}
+      .progress{width:150px}
+      .stage-top{grid-template-columns:1fr}
+      .legend{grid-template-columns:1fr}
+    }
+
+    @media(prefers-reduced-motion:reduce){
+      *{transition:none!important}
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <section class="hero">
+      <div>
+        <div class="eyebrow">Single Page Application • Visual Flow</div>
+        <h1>From Frontend Server to Browser — and Back Again</h1>
+        <p class="subtitle">
+          This demo separates the <b>initial SPA delivery</b> from the later <b>API request/response cycle</b>.
+          The frontend server is intentionally placed on the <b>left side of the browser</b> so students can clearly see how the application first reaches the browser.
+        </p>
+      </div>
+      <div class="badge">Step <span id="stepNumber">1</span> / 14</div>
+    </section>
+
+    <section class="stage">
+      <div class="stage-top">
+        <div class="step-meta">
+          <div class="step-no" id="stepBadge">1</div>
+          <div>
+            <h2 class="step-title" id="stepTitle">Browser asks for the application</h2>
+            <p class="step-desc" id="stepDesc">The user opens the site and the browser requests the SPA from the frontend server.</p>
+          </div>
+        </div>
+        <div class="progress"><span id="progressBar"></span></div>
+      </div>
+
+      <div class="arch-wrap">
+        <div class="zone-labels">
+          <div>Initial Application Delivery</div>
+          <div>Browser / Frontend Runtime</div>
+          <div>API + Server-side Data Flow</div>
+        </div>
+
+        <div class="arch-scroll">
+          <div class="architecture">
+            <article class="node frontend" id="node-frontend">
+              <div class="node-icon">🖥️</div>
+              <h3>Frontend Server</h3>
+              <p>Serves the SPA files to the browser.</p>
+              <span class="tech">HTML • CSS • JavaScript</span>
+            </article>
+
+            <div class="comm-arrow" id="comm-frontend-browser" aria-label="Communication between frontend server and browser">
+              <div class="arrow-main">⇄</div>
+              <div class="arrow-sub">SPA Files</div>
+            </div>
+
+            <article class="node browser" id="node-browser">
+              <div class="node-icon">🌐</div>
+              <h3>Browser</h3>
+              <p>Loads the SPA and runs the frontend code.</p>
+              <span class="tech">React / Angular / Vue / JS</span>
+            </article>
+
+            <div class="comm-arrow" id="comm-browser-api" aria-label="Communication between browser and API">
+              <div class="arrow-main">⇄</div>
+              <div class="arrow-sub">HTTP / JSON</div>
+            </div>
+
+            <article class="node api" id="node-api">
+              <div class="node-icon">📡</div>
+              <h3>API Request</h3>
+              <p>Frontend JavaScript calls backend endpoints.</p>
+              <span class="tech">GET /api/students</span>
+            </article>
+
+            <div class="comm-arrow" id="comm-api-backend" aria-label="Communication between API and backend server">
+              <div class="arrow-main">⇄</div>
+              <div class="arrow-sub">Request / Response</div>
+            </div>
+
+            <article class="node backend" id="node-backend">
+              <div class="node-icon">⚙️</div>
+              <h3>Backend Server</h3>
+              <p>Receives, validates and processes requests.</p>
+              <span class="tech">Spring Boot / Node / Django</span>
+            </article>
+
+            <div class="comm-arrow" id="comm-backend-db" aria-label="Communication between backend server and database">
+              <div class="arrow-main">⇄</div>
+              <div class="arrow-sub">Query / Rows</div>
+            </div>
+
+            <article class="node db" id="node-db">
+              <div class="node-icon">🗄️</div>
+              <h3>Database</h3>
+              <p>Stores and retrieves application data.</p>
+              <span class="tech">Postgres / MySQL / MongoDB</span>
+            </article>
+          </div>
+        </div>
+
+        <div class="lane">
+          <div class="lane-label">Live request / response packet</div>
+          <div class="route"></div>
+          <div class="packet forward" id="packet">GET /</div>
+        </div>
+
+        <div class="lower">
+          <section class="card">
+            <div class="card-head">
+              <strong>Browser View</strong>
+              <span class="mini" id="reloadStatus">Initial page load</span>
+            </div>
+            <div class="browser-window">
+              <div class="browser-bar">
+                <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+                <div class="address">https://example.com/students</div>
+              </div>
+              <div class="screen">
+                <div class="screen-row">
+                  <strong>Students SPA</strong>
+                  <button type="button" class="load-btn" id="loadBtn">Load Students</button>
+                </div>
+                <div class="screen-content" id="screenContent">Opening application…</div>
+              </div>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-head">
+              <strong>What is travelling?</strong>
+              <span class="mini" id="dataType">HTTP Request</span>
+            </div>
+            <pre id="networkPanel">GET / HTTP/1.1
+Host: example.com</pre>
+          </section>
+        </div>
+
+        <div class="controls">
+          <button class="btn" id="prevBtn" type="button">← Previous</button>
+          <div class="right">
+            <button class="btn" id="restartBtn" type="button">Restart</button>
+            <button class="btn primary" id="nextBtn" type="button">Next →</button>
+          </div>
+        </div>
+
+        <div class="legend">
+          <div class="legend-box">
+            <strong>Phase 1 — SPA Delivery:</strong>
+            Frontend Server → Browser sends the application files once at the beginning.
+          </div>
+          <div class="legend-box">
+            <strong>Phase 2 — SPA Interaction:</strong>
+            Browser JavaScript calls the backend API and updates only the required UI, without loading a whole new HTML page.
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const steps = [
+      {
+        title:"Browser asks for the application",
+        desc:"The user opens the site. The browser sends an HTTP request to the frontend server.",
+        active:"browser", comm:"frontend-browser", packet:"GET /", pos:18, type:"HTTP Request",
+        network:"GET / HTTP/1.1\\nHost: example.com",
+        screen:"Opening application…", reload:"Initial page load"
+      },
+      {
+        title:"Frontend server receives the request",
+        desc:"The frontend server receives GET / and locates the SPA entry files.",
+        active:"frontend", comm:"frontend-browser", packet:"GET /", pos:5, type:"Incoming Request",
+        network:"Frontend Server\\nReceived: GET /\\nPreparing index.html + assets",
+        screen:"Waiting for application files…", reload:"Initial page load"
+      },
+      {
+        title:"Frontend server sends the SPA files",
+        desc:"HTML, CSS and JavaScript are returned from the frontend server to the browser.",
+        active:"frontend", comm:"frontend-browser", packet:"HTML + CSS + JS", pos:10, type:"Frontend Files",
+        network:"HTTP/1.1 200 OK\\nContent-Type: text/html\\n\\nindex.html\\napp.css\\napp.js",
+        screen:"Receiving HTML, CSS and JavaScript…", reload:"Initial page load", returning:true
+      },
+      {
+        title:"Browser builds and runs the frontend application",
+        desc:"The browser parses HTML, applies CSS and executes JavaScript. The SPA is now alive inside the browser.",
+        active:"browser", comm:"frontend-browser", packet:"SPA Ready", pos:24, type:"Frontend Runtime",
+        network:"Browser\\n✓ HTML parsed\\n✓ CSS applied\\n✓ JavaScript executed",
+        screen:"Frontend application loaded. Click “Load Students”.", reload:"SPA loaded"
+      },
+      {
+        title:"User interacts with the SPA",
+        desc:"The user clicks “Load Students”. JavaScript handles the event inside the current page.",
+        active:"browser", packet:"click event", pos:24, type:"UI Event",
+        network:"button.onclick → loadStudents()",
+        screen:"Load Students clicked.", reload:"No full page reload"
+      },
+      {
+        title:"Frontend creates an API request",
+        desc:"JavaScript creates a request for backend data.",
+        active:"api", comm:"browser-api", packet:"GET /api/students", pos:44, type:"API Request",
+        network:"GET /api/students\\nAccept: application/json",
+        screen:"Loading students…", reload:"No full page reload"
+      },
+      {
+        title:"Backend receives the API request",
+        desc:"The backend controller or route receives GET /api/students.",
+        active:"backend", comm:"api-backend", packet:"GET /api/students", pos:64, type:"API Request",
+        network:"StudentController\\nGET /api/students",
+        screen:"Loading students…", reload:"No full page reload"
+      },
+      {
+        title:"Backend processes the request",
+        desc:"Controller, service and repository layers process the request.",
+        active:"backend", comm:"api-backend", packet:"Controller → Service", pos:64, type:"Backend Processing",
+        network:"Controller\\n  ↓\\nService\\n  ↓\\nRepository",
+        screen:"Loading students…", reload:"No full page reload"
+      },
+      {
+        title:"Backend queries the database",
+        desc:"The repository sends a database query.",
+        active:"db", comm:"backend-db", packet:"SELECT * FROM students", pos:84, type:"Database Query",
+        network:"SELECT * FROM students;",
+        screen:"Loading students…", reload:"No full page reload"
+      },
+      {
+        title:"Database returns records",
+        desc:"The database returns student rows back to the backend.",
+        active:"db", comm:"backend-db", packet:"Rows", pos:84, type:"Database Result",
+        network:"101 | Ravi  | Java\\n102 | Anu   | React\\n103 | Kiran | Python",
+        screen:"Loading students…", reload:"No full page reload", returning:true
+      },
+      {
+        title:"Backend converts the result into JSON",
+        desc:"The backend serializes the data into JSON.",
+        active:"backend", comm:"backend-db", packet:"JSON", pos:64, type:"JSON Serialization",
+        network:'[\\n  {"id":101,"name":"Ravi","course":"Java"},\\n  {"id":102,"name":"Anu","course":"React"},\\n  {"id":103,"name":"Kiran","course":"Python"}\\n]',
+        screen:"Loading students…", reload:"No full page reload", returning:true
+      },
+      {
+        title:"Backend sends the JSON response",
+        desc:"HTTP 200 OK and JSON travel back toward the browser.",
+        active:"api", comm:"api-backend", packet:"200 OK + JSON", pos:44, type:"API Response",
+        network:"HTTP/1.1 200 OK\\nContent-Type: application/json\\n\\n[{...},{...},{...}]",
+        screen:"Receiving response…", reload:"No full page reload", returning:true
+      },
+      {
+        title:"Browser receives the JSON",
+        desc:"Frontend JavaScript receives and parses the response.",
+        active:"browser", comm:"browser-api", packet:"response.json()", pos:24, type:"Frontend Data",
+        network:"const data = await response.json();\\n\\n3 records received ✓",
+        screen:"JSON received. Updating the UI…", reload:"No full page reload", returning:true
+      },
+      {
+        title:"SPA updates only the required UI",
+        desc:"The frontend re-renders the students section while the rest of the page stays loaded.",
+        active:"browser", packet:"UI Updated", pos:24, type:"SPA Render",
+        network:"setStudents(data)\\n→ UI re-render\\n→ No new HTML document requested",
+        screen:"students", reload:"✓ No full page reload"
+      }
+    ];
+
+    let index = 0;
+
+    const $ = id => document.getElementById(id);
+    const nodeIds = ["frontend","browser","api","backend","db"];
+
+    function renderStudents(){
+      $("screenContent").innerHTML = `
+        <div class="student"><span>101</span><strong>Ravi</strong><span>Java</span></div>
+        <div class="student"><span>102</span><strong>Anu</strong><span>React</span></div>
+        <div class="student"><span>103</span><strong>Kiran</strong><span>Python</span></div>
+      `;
+    }
+
+    function render(){
+      const s = steps[index];
+
+      $("stepNumber").textContent = index + 1;
+      $("stepBadge").textContent = index + 1;
+      $("stepTitle").textContent = s.title;
+      $("stepDesc").textContent = s.desc;
+      $("progressBar").style.width = ((index + 1) / steps.length * 100) + "%";
+
+      nodeIds.forEach(id => $("node-" + id).classList.toggle("active", id === s.active));
+
+      ["frontend-browser","browser-api","api-backend","backend-db"].forEach(id => {
+        const el = $("comm-" + id);
+        el.classList.remove("active","returning");
+      });
+
+      if(s.comm){
+        const comm = $("comm-" + s.comm);
+        comm.classList.add(s.returning ? "returning" : "active");
+      }
+
+      const packet = $("packet");
+      packet.textContent = s.packet;
+      packet.style.left = `calc(${s.pos}% - 55px)`;
+      packet.classList.toggle("return", !!s.returning);
+      packet.classList.toggle("forward", !s.returning);
+
+      $("dataType").textContent = s.type;
+      $("networkPanel").textContent = s.network;
+      $("reloadStatus").textContent = s.reload;
+
+      if(s.screen === "students") renderStudents();
+      else $("screenContent").textContent = s.screen;
+
+      $("prevBtn").disabled = index === 0;
+      $("nextBtn").disabled = index === steps.length - 1;
+      $("nextBtn").textContent = index === steps.length - 1 ? "Completed ✓" : "Next →";
+    }
+
+    $("nextBtn").addEventListener("click", () => {
+      if(index < steps.length - 1){ index++; render(); }
+    });
+
+    $("prevBtn").addEventListener("click", () => {
+      if(index > 0){ index--; render(); }
+    });
+
+    $("restartBtn").addEventListener("click", () => {
+      index = 0; render();
+    });
+
+    $("loadBtn").addEventListener("click", () => {
+      index = 4; render();
+    });
+
+    document.addEventListener("keydown", e => {
+      if(e.key === "ArrowRight" && index < steps.length - 1){ index++; render(); }
+      if(e.key === "ArrowLeft" && index > 0){ index--; render(); }
+    });
+
+    render();
+  </script>
+</body>
+</html>

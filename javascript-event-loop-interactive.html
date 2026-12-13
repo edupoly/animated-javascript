@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JavaScript Event Loop Interactive Visualizer</title>
+<style>
+:root{
+  --bg:#07111f;--panel:#0d1a2b;--panel2:#122238;--text:#eef5ff;--muted:#91a6be;--line:#263b56;
+  --stack:#4da3ff;--webapi:#f6c85f;--micro:#b794f4;--callback:#55d98a;--event:#4fd1c5;--console:#ff8a65;
+  --active:#ffffff;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:
+radial-gradient(circle at 10% 0%,rgba(77,163,255,.11),transparent 25%),
+radial-gradient(circle at 90% 100%,rgba(183,148,244,.09),transparent 25%),var(--bg);color:var(--text)}
+.page{width:min(1380px,calc(100% - 26px));margin:auto;padding:26px 0 36px}
+.hero{display:flex;justify-content:space-between;gap:18px;align-items:flex-start;margin-bottom:18px}
+.eyebrow{font-size:12px;text-transform:uppercase;letter-spacing:1.5px;color:var(--event);font-weight:900}
+h1{font-size:clamp(28px,4vw,46px);line-height:1.05;margin:7px 0 10px;letter-spacing:-1.4px}
+.subtitle{max-width:920px;color:var(--muted);line-height:1.65;margin:0}
+.step-pill{white-space:nowrap;border:1px solid var(--line);background:#0b1727;padding:10px 14px;border-radius:999px;color:var(--muted);font-size:13px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.tab{border:1px solid var(--line);background:#0b1727;color:#b8c7d8;padding:9px 12px;border-radius:10px;font-weight:800;cursor:pointer}
+.tab.active{border-color:var(--event);color:#e9fffc;background:rgba(79,209,197,.10)}
+.lesson{border:1px solid var(--line);border-radius:22px;background:linear-gradient(180deg,rgba(255,255,255,.025),rgba(255,255,255,.01));overflow:hidden}
+.lesson-top{padding:17px 19px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:1fr auto;gap:18px;align-items:center}
+.step-info{display:flex;gap:13px;align-items:flex-start}
+.step-no{width:45px;height:45px;border-radius:13px;display:grid;place-items:center;font-weight:900;background:linear-gradient(135deg,var(--event),var(--stack));color:#07111f;flex:none}
+.step-title{margin:0;font-size:19px}.step-desc{margin:5px 0 0;color:var(--muted);font-size:13px;line-height:1.55}
+.progress{width:220px;height:8px;border-radius:999px;overflow:hidden;background:#081321;border:1px solid #1b304b}
+.progress span{height:100%;display:block;background:linear-gradient(90deg,var(--event),var(--stack),var(--micro));transition:width .25s ease}
+.workarea{display:grid;grid-template-columns:1.05fr 2fr;gap:14px;padding:16px}
+.code-card,.visual-card,.rule-card{border:1px solid var(--line);border-radius:17px;background:rgba(255,255,255,.018);overflow:hidden}
+.card-head{padding:11px 13px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:8px}
+.card-head strong{font-size:13px}.card-head span{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.9px}
+.code{margin:0;padding:14px;min-height:345px;white-space:pre-wrap;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;line-height:1.7;color:#aec0d5}
+.code-line{display:block;padding:1px 6px;border-radius:5px}.code-line.active{color:#fff;background:rgba(77,163,255,.15);box-shadow:inset 3px 0 0 var(--stack)}
+.arch{padding:13px;overflow-x:auto}
+.pipeline{min-width:850px;display:grid;grid-template-columns:1fr 42px 1fr 42px 1fr;align-items:stretch;gap:0}
+.box{border:1px solid var(--line);border-radius:15px;min-height:150px;padding:12px;background:#0a1626;transition:.2s}
+.box.active{transform:translateY(-2px);box-shadow:inset 0 0 0 2px var(--box-color),0 0 20px color-mix(in srgb,var(--box-color) 18%,transparent)}
+.box.stack{--box-color:var(--stack)}.box.webapi{--box-color:var(--webapi)}.box.eventloop{--box-color:var(--event)}
+.box h3{margin:0 0 5px;font-size:15px}.box p{margin:0;color:var(--muted);font-size:11px;line-height:1.45}
+.box-title{display:flex;align-items:center;gap:7px;margin-bottom:8px}.dot-icon{width:10px;height:10px;border-radius:50%;background:var(--box-color)}
+.items{margin-top:10px;display:flex;flex-direction:column-reverse;gap:6px;min-height:72px}
+.item{border:1px solid #29425f;border-radius:8px;padding:7px 8px;background:#0e1d31;color:#dce8f6;font-family:ui-monospace,monospace;font-size:10px}
+.arrow{display:grid;place-items:center;color:#55708f;font-size:23px;font-weight:900}.arrow.active{color:var(--event);text-shadow:0 0 12px rgba(79,209,197,.35)}
+.queues{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.qbox{border:1px solid var(--line);border-radius:13px;padding:10px;background:#091522;min-height:118px;transition:.2s}
+.qbox.active{box-shadow:inset 0 0 0 2px var(--qcolor)}
+.qbox.micro{--qcolor:var(--micro)}.qbox.callback{--qcolor:var(--callback)}
+.qbox h4{margin:0;font-size:12px}.qbox small{display:block;color:var(--muted);margin:3px 0 8px;font-size:10px}
+.queue-items{display:flex;gap:6px;flex-wrap:wrap}
+.qitem{padding:6px 7px;border:1px solid #2a405d;border-radius:7px;background:#101e31;font-family:ui-monospace,monospace;font-size:10px}
+.console{margin-top:10px;border:1px solid var(--line);border-radius:13px;background:#07101c;overflow:hidden}
+.console-head{padding:8px 10px;border-bottom:1px solid var(--line);font-size:11px;font-weight:900;color:var(--console)}
+.console-body{padding:10px;min-height:90px;font-family:ui-monospace,monospace;font-size:11px;line-height:1.55;color:#dce7f3;white-space:pre-wrap}
+.explain{display:grid;grid-template-columns:1.2fr .8fr;gap:12px;padding:0 16px 16px}
+.explain-card{border:1px solid var(--line);border-radius:15px;background:#0a1626;padding:13px}
+.explain-card h3{margin:0 0 7px;font-size:14px}.explain-card p{margin:0;color:var(--muted);font-size:12px;line-height:1.6}
+.priority{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px}.priority span{font-size:10px;padding:6px 8px;border:1px solid var(--line);border-radius:999px}.priority b{color:var(--event)}
+.controls{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:14px 16px;border-top:1px solid var(--line)}
+.right{display:flex;gap:9px;flex-wrap:wrap}.btn{min-height:43px;padding:9px 15px;border-radius:10px;border:1px solid #2b425e;background:#0d1b2d;color:#e5eef8;font-weight:800;cursor:pointer}.btn.primary{background:linear-gradient(135deg,var(--stack),var(--micro));color:#07111f;border:0}.btn:disabled{opacity:.4;cursor:not-allowed}
+.legend{padding:14px 16px 17px;display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.legend-item{border:1px solid var(--line);border-radius:10px;padding:9px;background:#091522;font-size:10px;color:var(--muted)}.legend-item b{display:block;color:#e7f0fa;margin-bottom:3px}
+@media(max-width:950px){.workarea{grid-template-columns:1fr}.explain{grid-template-columns:1fr}.hero{flex-direction:column}.lesson-top{grid-template-columns:1fr}.progress{width:160px}.legend{grid-template-columns:1fr 1fr}}
+@media(max-width:520px){.legend{grid-template-columns:1fr}.page{width:min(100% - 16px,1380px)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main class="page">
+<section class="hero">
+  <div>
+    <div class="eyebrow">JavaScript Runtime • Interactive Teaching Visualizer</div>
+    <h1>How the JavaScript Event Loop Really Works</h1>
+    <p class="subtitle">Walk through synchronous statements, execution contexts, Web APIs, <b>setTimeout</b>, <b>Promises</b>, <b>async/await</b>, microtasks, callback tasks, and the Event Loop — one operation at a time.</p>
+  </div>
+  <div class="step-pill">Step <span id="stepNumber">1</span> / <span id="stepTotal">1</span></div>
+</section>
+
+<div class="tabs" id="tabs"></div>
+
+<section class="lesson">
+  <div class="lesson-top">
+    <div class="step-info">
+      <div class="step-no" id="stepBadge">1</div>
+      <div><h2 class="step-title" id="stepTitle"></h2><p class="step-desc" id="stepDesc"></p></div>
+    </div>
+    <div class="progress"><span id="progressBar"></span></div>
+  </div>
+
+  <div class="workarea">
+    <section class="code-card">
+      <div class="card-head"><strong>JavaScript Code</strong><span id="exampleLabel">Example</span></div>
+      <pre class="code" id="codePanel"></pre>
+    </section>
+
+    <section class="visual-card">
+      <div class="card-head"><strong>Browser JavaScript Runtime</strong><span id="phaseLabel">Runtime</span></div>
+      <div class="arch">
+        <div class="pipeline">
+          <section class="box stack" id="box-stack">
+            <div class="box-title"><span class="dot-icon"></span><h3>Call Stack</h3></div>
+            <p>JavaScript executes one stack frame at a time.</p>
+            <div class="items" id="stackItems"></div>
+          </section>
+          <div class="arrow" id="arrow-1">⇄</div>
+          <section class="box webapi" id="box-webapi">
+            <div class="box-title"><span class="dot-icon"></span><h3>Web APIs</h3></div>
+            <p>Browser handles timers, network, DOM events and other asynchronous work.</p>
+            <div class="items" id="webapiItems"></div>
+          </section>
+          <div class="arrow" id="arrow-2">⇄</div>
+          <section class="box eventloop" id="box-eventloop">
+            <div class="box-title"><span class="dot-icon"></span><h3>Event Loop</h3></div>
+            <p>Moves ready callbacks to the stack only when the stack is empty.</p>
+            <div class="items" id="eventItems"></div>
+          </section>
+        </div>
+
+        <div class="queues">
+          <section class="qbox micro" id="box-micro">
+            <h4>🟣 Microtask Queue</h4><small>Promise .then / catch / finally, async-await continuation, queueMicrotask</small>
+            <div class="queue-items" id="microItems"></div>
+          </section>
+          <section class="qbox callback" id="box-callback">
+            <h4>🟢 Callback / Task Queue</h4><small>setTimeout, setInterval, DOM events, message tasks</small>
+            <div class="queue-items" id="callbackItems"></div>
+          </section>
+        </div>
+
+        <section class="console">
+          <div class="console-head">Console Output</div>
+          <div class="console-body" id="consoleBody"></div>
+        </section>
+      </div>
+    </section>
+  </div>
+
+  <div class="explain">
+    <section class="explain-card">
+      <h3>What is happening now?</h3>
+      <p id="explanation"></p>
+    </section>
+    <section class="explain-card">
+      <h3>Core Rule</h3>
+      <p id="ruleText"></p>
+      <div class="priority"><span>1. <b>Call Stack</b></span> → <span>2. <b>All Microtasks</b></span> → <span>3. <b>Next Task</b></span></div>
+    </section>
+  </div>
+
+  <div class="controls">
+    <button class="btn" id="prevBtn" type="button">← Previous</button>
+    <div class="right">
+      <button class="btn" id="restartBtn" type="button">Restart Example</button>
+      <button class="btn primary" id="nextBtn" type="button">Next →</button>
+    </div>
+  </div>
+
+  <div class="legend">
+    <div class="legend-item"><b>Call Stack</b>Runs synchronous JavaScript and function execution contexts.</div>
+    <div class="legend-item"><b>Web APIs</b>Browser environment handles timers, fetch/network and events.</div>
+    <div class="legend-item"><b>Microtask Queue</b>Promises and async/await continuations get higher priority.</div>
+    <div class="legend-item"><b>Callback Queue</b>Timers and other tasks wait here until eligible.</div>
+    <div class="legend-item"><b>Event Loop</b>Checks stack, drains microtasks, then allows next task.</div>
+  </div>
+</section>
+</main>
+
+<script>
+const lessons = [
+{
+ name:"1. Synchronous",
+ label:"Normal Statements",
+ code:[
+  'console.log("A");',
+  'function greet() {',
+  '  console.log("Hello");',
+  '}',
+  'greet();',
+  'console.log("B");'
+ ],
+ steps:[
+  {line:0,title:"Global Execution Context starts",desc:"The JavaScript file begins. The Global Execution Context is placed on the Call Stack.",stack:["Global()"],out:"",active:"stack",phase:"Execution Context",explain:"JavaScript starts by creating the Global Execution Context. Normal statements are executed synchronously, from top to bottom.",rule:"JavaScript is single-threaded: one execution context runs on the Call Stack at a time."},
+  {line:0,title:'Execute console.log("A")',desc:"The first synchronous statement runs immediately.",stack:["Global()","console.log('A')"],out:"A",active:"stack",phase:"Synchronous",explain:"console.log is invoked from the current Global Execution Context and completes before the next statement.",rule:"Synchronous code does not leave the Call Stack to wait elsewhere."},
+  {line:4,title:"Call greet()",desc:"Calling a function creates a new Function Execution Context on top of Global().",stack:["Global()","greet()"],out:"A",active:"stack",phase:"Function Call",explain:"greet() gets its own execution context. Because the stack is LIFO, greet() must complete before Global() can continue.",rule:"A function call pushes a new execution context onto the Call Stack."},
+  {line:2,title:'Run console.log("Hello")',desc:"The statement inside greet() executes.",stack:["Global()","greet()","console.log('Hello')"],out:"A\\nHello",active:"stack",phase:"Function Body",explain:"The active execution context is greet(). Its synchronous statement runs immediately.",rule:"The topmost stack frame is the currently executing context."},
+  {line:4,title:"greet() completes",desc:"Its execution context is popped from the Call Stack.",stack:["Global()"],out:"A\\nHello",active:"stack",phase:"Stack Pop",explain:"After greet() reaches the end, its execution context is removed. Control returns to Global().",rule:"Completed function execution contexts are popped from the stack."},
+  {line:5,title:'Execute console.log("B")',desc:"Global execution continues with the next statement.",stack:["Global()","console.log('B')"],out:"A\\nHello\\nB",active:"stack",phase:"Synchronous",explain:"Because there was no asynchronous operation, execution order exactly follows source order.",rule:"For purely synchronous code: source order = execution order."},
+  {line:5,title:"Program finishes",desc:"The Global Execution Context completes and the stack becomes empty.",stack:[],out:"A\\nHello\\nB",active:"eventloop",phase:"Complete",explain:"There are no queued tasks or microtasks, so nothing else needs to run.",rule:"An empty stack plus empty queues means the current work is complete."}
+ ]
+},
+{
+ name:"2. setTimeout",
+ label:"Timer + Web API",
+ code:[
+  'console.log("Start");',
+  '',
+  'setTimeout(() => {',
+  '  console.log("Timer");',
+  '}, 0);',
+  '',
+  'console.log("End");'
+ ],
+ steps:[
+  {line:0,title:"Run Start",desc:"Global code begins synchronously.",stack:["Global()","console.log('Start')"],out:"Start",active:"stack",phase:"Synchronous",explain:"Start is printed immediately because it is ordinary synchronous JavaScript.",rule:"The Call Stack always gets first priority while it contains executable code."},
+  {line:2,title:"Encounter setTimeout",desc:"setTimeout is called on the Call Stack.",stack:["Global()","setTimeout(callback, 0)"],out:"Start",active:"stack",phase:"Timer Registration",explain:"JavaScript invokes setTimeout, but the timer itself is not managed by the JS engine.",rule:"Browser-provided APIs can accept work from JavaScript and handle it outside the Call Stack."},
+  {line:2,title:"Timer moves to Web APIs",desc:"The browser timer system starts the 0ms timer.",stack:["Global()"],web:["Timer 0ms"],out:"Start",active:"webapi",phase:"Web API",explain:"0ms does not mean 'run immediately'. It means the timer becomes eligible after the minimum delay.",rule:"setTimeout delay is a minimum waiting time, not a guaranteed execution time."},
+  {line:6,title:"Global code continues",desc:'console.log("End") runs before the timer callback.',stack:["Global()","console.log('End')"],web:["Timer 0ms"],out:"Start\\nEnd",active:"stack",phase:"Synchronous",explain:"The browser does not stop JavaScript while the timer waits. Global code continues.",rule:"Asynchronous waiting never blocks the current Call Stack."},
+  {line:4,title:"Timer completes",desc:"The browser places its callback into the Callback / Task Queue.",stack:[],callback:["timer callback"],out:"Start\\nEnd",active:"callback",phase:"Task Queue",explain:"The callback is ready, but being ready does not mean it can execute immediately.",rule:"Timer callbacks wait in the task queue until the Call Stack is empty."},
+  {line:4,title:"Event Loop checks queues",desc:"The stack is empty, so the Event Loop can move the timer callback to the stack.",stack:[],callback:["timer callback"],event:["checking stack"],out:"Start\\nEnd",active:"eventloop",phase:"Event Loop",explain:"Before selecting a normal task, the Event Loop would first ensure all pending microtasks are drained.",rule:"When the stack is empty: drain microtasks first, then take the next task."},
+  {line:3,title:"Timer callback executes",desc:"The timer callback is pushed to the Call Stack.",stack:["timer callback","console.log('Timer')"],out:"Start\\nEnd\\nTimer",active:"stack",phase:"Callback Execution",explain:"Only now does the callback execute, even though the delay was 0ms.",rule:"A queued callback executes only after the stack is free and higher-priority microtasks are done."}
+ ]
+},
+{
+ name:"3. Promise",
+ label:"Microtask Priority",
+ code:[
+  'console.log("Start");',
+  '',
+  'Promise.resolve().then(() => {',
+  '  console.log("Promise");',
+  '});',
+  '',
+  'console.log("End");'
+ ],
+ steps:[
+  {line:0,title:"Print Start",desc:"Normal synchronous code runs first.",stack:["Global()","console.log('Start')"],out:"Start",active:"stack",phase:"Synchronous",explain:"The event loop does not interrupt currently executing synchronous JavaScript.",rule:"Current synchronous code always finishes before queued asynchronous callbacks run."},
+  {line:2,title:"Create resolved Promise",desc:"Promise.resolve() creates an already-fulfilled Promise.",stack:["Global()","Promise.resolve().then(...)"],out:"Start",active:"stack",phase:"Promise",explain:"Registering .then does not immediately run its callback.",rule:"Promise handlers are asynchronous even when the Promise is already fulfilled."},
+  {line:2,title:".then callback becomes a microtask",desc:"The reaction callback enters the Microtask Queue.",stack:["Global()"],micro:["promise .then"],out:"Start",active:"micro",phase:"Microtask Queue",explain:"Promise reactions use the Microtask Queue, which has priority over the normal Callback / Task Queue.",rule:"Promise .then/.catch/.finally callbacks are microtasks."},
+  {line:6,title:"Print End",desc:"Global synchronous code still has priority.",stack:["Global()","console.log('End')"],micro:["promise .then"],out:"Start\\nEnd",active:"stack",phase:"Synchronous",explain:"Even microtasks cannot run in the middle of the current synchronous job.",rule:"Microtasks wait until the currently executing stack becomes empty."},
+  {line:4,title:"Global stack empties",desc:"Now the Event Loop reaches the microtask checkpoint.",stack:[],micro:["promise .then"],event:["microtask checkpoint"],out:"Start\\nEnd",active:"eventloop",phase:"Microtask Checkpoint",explain:"At the end of the current task, all available microtasks must be processed before moving to another task.",rule:"The Microtask Queue is drained completely before the next normal task."},
+  {line:3,title:"Promise callback executes",desc:"The microtask moves onto the Call Stack.",stack:["promise .then","console.log('Promise')"],out:"Start\\nEnd\\nPromise",active:"stack",phase:"Microtask Execution",explain:"This is why Promise output commonly appears before setTimeout output.",rule:"Microtasks have higher scheduling priority than timer callbacks."}
+ ]
+},
+{
+ name:"4. async / await",
+ label:"Async Function",
+ code:[
+  'async function load() {',
+  '  console.log("Inside 1");',
+  '  await Promise.resolve();',
+  '  console.log("Inside 2");',
+  '}',
+  '',
+  'console.log("Start");',
+  'load();',
+  'console.log("End");'
+ ],
+ steps:[
+  {line:6,title:"Print Start",desc:"Global synchronous execution begins.",stack:["Global()","console.log('Start')"],out:"Start",active:"stack",phase:"Synchronous",explain:"Nothing special happens until load() is called.",rule:"Calling an async function begins executing it synchronously until the first await."},
+  {line:7,title:"Call async function load()",desc:"load() gets its own execution context.",stack:["Global()","load()"],out:"Start",active:"stack",phase:"Async Function",explain:"async does not mean the entire function immediately moves to the background.",rule:"An async function runs synchronously until it reaches an await that pauses it."},
+  {line:1,title:"Print Inside 1",desc:"This statement is still synchronous.",stack:["Global()","load()","console.log('Inside 1')"],out:"Start\\nInside 1",active:"stack",phase:"Async Before Await",explain:"Everything before await behaves like ordinary synchronous function code.",rule:"Code before the first effective await executes immediately."},
+  {line:2,title:"Reach await",desc:"load() pauses. Its continuation is scheduled as a microtask when the awaited Promise settles.",stack:["Global()"],micro:["resume load()"],out:"Start\\nInside 1",active:"micro",phase:"Await Suspension",explain:"await splits the function: the part after await becomes a continuation that resumes asynchronously.",rule:"async/await is built on Promises; the continuation after await is scheduled as a microtask."},
+  {line:8,title:"Global code continues",desc:'console.log("End") runs while load() is suspended.',stack:["Global()","console.log('End')"],micro:["resume load()"],out:"Start\\nInside 1\\nEnd",active:"stack",phase:"Synchronous",explain:"Await pauses only the async function, not the entire JavaScript thread.",rule:"await does not block the Call Stack."},
+  {line:2,title:"Microtask checkpoint",desc:"The global stack is empty, so the resume-load microtask can run.",stack:[],micro:["resume load()"],event:["drain microtasks"],out:"Start\\nInside 1\\nEnd",active:"eventloop",phase:"Event Loop",explain:"The Event Loop processes pending microtasks before taking a timer/task callback.",rule:"Async-function continuations participate in the Microtask Queue."},
+  {line:3,title:"Resume load()",desc:'Execution continues after await and prints "Inside 2".',stack:["load() continuation","console.log('Inside 2')"],out:"Start\\nInside 1\\nEnd\\nInside 2",active:"stack",phase:"Async Resume",explain:"The continuation receives a fresh chance to execute from the microtask queue.",rule:"Code after await runs later, even if the awaited Promise was already resolved."}
+ ]
+},
+{
+ name:"5. Complete Mixed",
+ label:"Timers + Promise + await + fetch",
+ code:[
+  'console.log("A");',
+  '',
+  'setTimeout(() => console.log("B: timeout"), 0);',
+  '',
+  'Promise.resolve().then(() => console.log("C: promise"));',
+  '',
+  'async function demo() {',
+  '  console.log("D: async start");',
+  '  await Promise.resolve();',
+  '  console.log("E: after await");',
+  '}',
+  '',
+  'demo();',
+  '',
+  'fetch("/students")',
+  '  .then(() => console.log("F: fetch done"));',
+  '',
+  'console.log("G");'
+ ],
+ steps:[
+  {line:0,title:"Global Execution Context begins",desc:'console.log("A") runs immediately.',stack:["Global()","console.log('A')"],out:"A",active:"stack",phase:"Synchronous",explain:"The mixed example still starts with the same rule: synchronous statements run first.",rule:"Always identify synchronous code before analysing asynchronous scheduling."},
+  {line:2,title:"Register setTimeout",desc:"The timer callback is handed to the browser Timer Web API.",stack:["Global()","setTimeout(...)"],out:"A",active:"stack",phase:"Timer API",explain:"The JS engine registers the timer, then returns to the remaining global code.",rule:"Timer waiting is performed by the host environment, not by the Call Stack."},
+  {line:2,title:"Timer waits in Web APIs",desc:"The 0ms timer is counting outside the JS engine.",stack:["Global()"],web:["Timer: 0ms"],out:"A",active:"webapi",phase:"Web API",explain:"Even a zero-delay timer cannot interrupt global JavaScript.",rule:"0ms means minimum delay before queueing, not immediate callback execution."},
+  {line:4,title:"Register Promise handler",desc:"The resolved Promise schedules its .then handler as a microtask.",stack:["Global()"],web:["Timer: 0ms"],micro:["C: promise"],out:"A",active:"micro",phase:"Promise",explain:"Because the Promise is fulfilled, its .then reaction becomes eligible for the Microtask Queue.",rule:"Promise reactions go to the Microtask Queue."},
+  {line:12,title:"Call demo()",desc:"The async function starts synchronously.",stack:["Global()","demo()"],web:["Timer: 0ms"],micro:["C: promise"],out:"A",active:"stack",phase:"Async Call",explain:"Calling an async function does not immediately defer its whole body.",rule:"An async function runs synchronously until await."},
+  {line:7,title:'Print "D: async start"',desc:"This line runs before the await.",stack:["Global()","demo()","console.log('D')"],web:["Timer: 0ms"],micro:["C: promise"],out:"A\\nD: async start",active:"stack",phase:"Async Before Await",explain:"The function is still executing normally.",rule:"Code before await is synchronous with respect to the async function call."},
+  {line:8,title:"await pauses demo()",desc:"The continuation after await is queued as another microtask.",stack:["Global()"],web:["Timer: 0ms"],micro:["C: promise","resume demo()"],out:"A\\nD: async start",active:"micro",phase:"Await",explain:"The Promise .then microtask was queued first, so it is ahead of the async continuation.",rule:"Microtasks are FIFO within the microtask queue."},
+  {line:14,title:"Start fetch()",desc:"The browser begins the network request using its networking Web API.",stack:["Global()","fetch('/students')"],web:["Timer: 0ms","Network: /students"],micro:["C: promise","resume demo()"],out:"A\\nD: async start",active:"webapi",phase:"Fetch / Network",explain:"fetch returns a Promise quickly, while the actual network I/O happens outside the Call Stack.",rule:"fetch network activity is handled by the browser; Promise handlers run after the request settles."},
+  {line:17,title:'Print "G"',desc:"The last synchronous global statement executes.",stack:["Global()","console.log('G')"],web:["Timer ready","Network: /students"],micro:["C: promise","resume demo()"],out:"A\\nD: async start\\nG",active:"stack",phase:"Synchronous",explain:"Global code finishes before any queued microtask or timer callback executes.",rule:"Queued asynchronous work cannot interrupt the active JavaScript job."},
+  {line:2,title:"Timer becomes ready",desc:"Its callback enters the Callback / Task Queue.",stack:[],web:["Network: /students"],micro:["C: promise","resume demo()"],callback:["B: timeout"],out:"A\\nD: async start\\nG",active:"callback",phase:"Task Queue",explain:"The timer is ready, but it still waits because microtasks have priority.",rule:"A ready timer can be delayed by pending microtasks."},
+  {line:4,title:"Event Loop starts microtask checkpoint",desc:"The stack is empty. The Event Loop must drain microtasks first.",stack:[],web:["Network: /students"],micro:["C: promise","resume demo()"],callback:["B: timeout"],event:["drain microtasks"],out:"A\\nD: async start\\nG",active:"eventloop",phase:"Event Loop",explain:"The timer cannot run until the microtask queue becomes empty.",rule:"At a microtask checkpoint, drain ALL current microtasks before the next task."},
+  {line:4,title:'Run Promise .then → "C"',desc:"The first microtask executes.",stack:["promise .then"],web:["Network: /students"],micro:["resume demo()"],callback:["B: timeout"],out:"A\\nD: async start\\nG\\nC: promise",active:"stack",phase:"Microtask",explain:"The Promise callback was queued before the async continuation, so it executes first.",rule:"Microtask queue ordering is FIFO unless new scheduling changes later work."},
+  {line:9,title:'Resume demo() → "E"',desc:"The async continuation runs as the next microtask.",stack:["demo() continuation"],web:["Network: /students"],micro:[],callback:["B: timeout"],out:"A\\nD: async start\\nG\\nC: promise\\nE: after await",active:"stack",phase:"Microtask",explain:"Now the code after await resumes.",rule:"await continuations are Promise jobs / microtasks."},
+  {line:2,title:'Run timer callback → "B"',desc:"With the microtask queue empty, the Event Loop can select the next task.",stack:["timer callback"],web:["Network: /students"],callback:[],out:"A\\nD: async start\\nG\\nC: promise\\nE: after await\\nB: timeout",active:"stack",phase:"Task",explain:"The zero-delay timer finally executes after all earlier microtasks.",rule:"Normal tasks such as timer callbacks run after the microtask queue has been drained."},
+  {line:14,title:"Network response arrives",desc:"The fetch Promise becomes fulfilled when the simulated network operation completes.",stack:[],web:[],micro:["fetch .then"],callback:[],out:"A\\nD: async start\\nG\\nC: promise\\nE: after await\\nB: timeout",active:"webapi",phase:"Fetch Completion",explain:"When fetch resolves, its .then reaction is scheduled into the Microtask Queue.",rule:"fetch .then handlers are Promise microtasks, not timer callbacks."},
+  {line:15,title:'Run fetch .then → "F"',desc:"The fetch Promise handler executes at the next microtask checkpoint.",stack:["fetch .then"],out:"A\\nD: async start\\nG\\nC: promise\\nE: after await\\nB: timeout\\nF: fetch done",active:"stack",phase:"Microtask",explain:"Network completion timing determines when this microtask becomes available. In this simulation it becomes ready after the timer.",rule:"Promise priority applies only after that Promise has actually settled."},
+  {line:17,title:"Mixed example complete",desc:"The stack and both queues are empty.",stack:[],out:"A\\nD: async start\\nG\\nC: promise\\nE: after await\\nB: timeout\\nF: fetch done",active:"eventloop",phase:"Complete",explain:"You can now explain the output by separating execution into synchronous code, Web API waiting, microtasks, and normal tasks.",rule:"Mental model: Stack → drain Microtasks → one Task → drain Microtasks again → repeat."}
+ ]
+}
+];
+
+let lessonIndex=0, stepIndex=0;
+const $=id=>document.getElementById(id);
+
+function renderTabs(){
+ const tabs=$("tabs"); tabs.innerHTML="";
+ lessons.forEach((l,i)=>{
+   const b=document.createElement("button");
+   b.type="button"; b.className="tab"+(i===lessonIndex?" active":""); b.textContent=l.name;
+   b.addEventListener("click",()=>{lessonIndex=i;stepIndex=0;renderTabs();render();});
+   tabs.appendChild(b);
+ });
+}
+
+function renderCode(lesson,activeLine){
+ $("codePanel").innerHTML="";
+ lesson.code.forEach((line,i)=>{
+   const span=document.createElement("span");
+   span.className="code-line"+(i===activeLine?" active":"");
+   span.textContent=(i+1).toString().padStart(2," ")+"  "+line;
+   $("codePanel").appendChild(span);
+ });
+}
+
+function fill(id,arr){
+ const el=$(id);el.innerHTML="";
+ (arr||[]).forEach(v=>{const d=document.createElement("div");d.className=id.includes("Items")&&!(id==="stackItems"||id==="webapiItems"||id==="eventItems")?"qitem":"item";d.textContent=v;el.appendChild(d);});
+}
+
+function render(){
+ const lesson=lessons[lessonIndex], s=lesson.steps[stepIndex];
+ $("stepNumber").textContent=stepIndex+1;$("stepTotal").textContent=lesson.steps.length;$("stepBadge").textContent=stepIndex+1;
+ $("stepTitle").textContent=s.title;$("stepDesc").textContent=s.desc;$("progressBar").style.width=((stepIndex+1)/lesson.steps.length*100)+"%";
+ $("exampleLabel").textContent=lesson.label;$("phaseLabel").textContent=s.phase;
+ renderCode(lesson,s.line);
+ fill("stackItems",s.stack);fill("webapiItems",s.web);fill("eventItems",s.event);fill("microItems",s.micro);fill("callbackItems",s.callback);
+ $("consoleBody").textContent=s.out||"(no output yet)";
+ $("explanation").textContent=s.explain;$("ruleText").textContent=s.rule;
+ ["stack","webapi","eventloop"].forEach(x=>$("box-"+x).classList.toggle("active",s.active===x));
+ $("box-micro").classList.toggle("active",s.active==="micro");$("box-callback").classList.toggle("active",s.active==="callback");
+ $("arrow-1").classList.toggle("active",["webapi","stack"].includes(s.active));$("arrow-2").classList.toggle("active",s.active==="eventloop");
+ $("prevBtn").disabled=stepIndex===0;$("nextBtn").disabled=stepIndex===lesson.steps.length-1;
+ $("nextBtn").textContent=stepIndex===lesson.steps.length-1?"Completed ✓":"Next →";
+}
+
+$("nextBtn").addEventListener("click",()=>{if(stepIndex<lessons[lessonIndex].steps.length-1){stepIndex++;render();}});
+$("prevBtn").addEventListener("click",()=>{if(stepIndex>0){stepIndex--;render();}});
+$("restartBtn").addEventListener("click",()=>{stepIndex=0;render();});
+document.addEventListener("keydown",e=>{if(e.key==="ArrowRight"&&stepIndex<lessons[lessonIndex].steps.length-1){stepIndex++;render()}if(e.key==="ArrowLeft"&&stepIndex>0){stepIndex--;render()}});
+renderTabs();render();
+</script>
+</body>
+</html>

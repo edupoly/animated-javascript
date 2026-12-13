@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JavaScript if/else Block Scope Visualizer</title>
+<style>
+:root{
+  --bg:#07111f;--panel:#0d1a2b;--text:#eef5ff;--muted:#90a5bd;--line:#263b56;
+  --global:#4da3ff;--block:#b794f4;--varc:#55d98a;--tdz:#ff7a7a;--heap:#f6c85f;--console:#ff9a76;--decision:#4fd1c5;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:
+radial-gradient(circle at 8% 0%,rgba(77,163,255,.11),transparent 25%),
+radial-gradient(circle at 90% 100%,rgba(183,148,244,.08),transparent 28%),var(--bg);color:var(--text)}
+.page{width:min(1380px,calc(100% - 24px));margin:auto;padding:26px 0 36px}
+.hero{display:flex;justify-content:space-between;gap:18px;align-items:flex-start;margin-bottom:15px}
+.eyebrow{font-size:12px;text-transform:uppercase;letter-spacing:1.5px;color:var(--decision);font-weight:900}
+h1{font-size:clamp(28px,4vw,46px);line-height:1.05;margin:7px 0 10px;letter-spacing:-1.3px}
+.subtitle{max-width:940px;color:var(--muted);line-height:1.65;margin:0}
+.pill{white-space:nowrap;border:1px solid var(--line);border-radius:999px;padding:9px 13px;background:#0a1626;color:var(--muted);font-size:13px}
+.note{border:1px solid rgba(79,209,197,.35);background:rgba(79,209,197,.07);border-radius:14px;padding:12px 14px;color:#bcd7d4;font-size:12px;line-height:1.6;margin-bottom:14px}
+.note strong{color:#f2fffd}
+.phase-tabs{display:flex;gap:9px;flex-wrap:wrap;margin:0 0 14px}
+.phase-tab{
+  min-height:44px;padding:10px 15px;border-radius:11px;border:1px solid var(--line);
+  background:#0b1727;color:#b8c7d8;font-weight:900;cursor:pointer
+}
+.phase-tab.active{
+  color:#07111f;border-color:transparent;background:linear-gradient(135deg,var(--decision),var(--block))
+}
+.phase-summary{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.phase-card{
+  border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:#091522;
+  color:var(--muted);font-size:11px;line-height:1.58
+}
+.phase-card b{display:block;color:#eef5ff;margin-bottom:4px;font-size:12px}
+.phase-card.active{box-shadow:inset 0 0 0 2px var(--decision)}
+@media(max-width:700px){.phase-summary{grid-template-columns:1fr}}
+.lesson{border:1px solid var(--line);border-radius:22px;overflow:hidden;background:linear-gradient(180deg,rgba(255,255,255,.025),rgba(255,255,255,.01))}
+.top{padding:17px 19px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:1fr auto;gap:18px;align-items:center}
+.stepinfo{display:flex;gap:13px;align-items:flex-start}.stepno{width:45px;height:45px;border-radius:13px;display:grid;place-items:center;font-weight:900;background:linear-gradient(135deg,var(--decision),var(--block));color:#07111f;flex:none}
+.stitle{margin:0;font-size:19px}.sdesc{margin:5px 0 0;color:var(--muted);font-size:13px;line-height:1.55}
+.progress{width:220px;height:8px;border-radius:999px;overflow:hidden;background:#081321;border:1px solid #1b304b}.progress span{display:block;height:100%;background:linear-gradient(90deg,var(--global),var(--block),var(--decision));transition:width .25s ease}
+.work{display:grid;grid-template-columns:.88fr 1.55fr;gap:14px;padding:16px}
+.card{border:1px solid var(--line);border-radius:17px;background:rgba(255,255,255,.018);overflow:hidden}
+.chead{padding:11px 13px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:8px;align-items:center}.chead strong{font-size:13px}.chead span{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.8px}
+.code{margin:0;padding:13px;min-height:485px;white-space:pre-wrap;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px;line-height:1.72;color:#afc2d6}
+.line{display:block;padding:1px 6px;border-radius:5px}.line.active{color:#fff;background:rgba(77,163,255,.14);box-shadow:inset 3px 0 0 var(--global)}
+.visual{padding:12px;overflow-x:auto}
+.scopeflow{min-width:900px;display:grid;grid-template-columns:1fr 54px 1fr 54px 1fr;align-items:stretch}
+.scopebox{--c:var(--global);border:1px solid var(--line);border-radius:15px;background:#091522;padding:11px;min-height:170px;transition:.2s}
+.scopebox.active{box-shadow:inset 0 0 0 2px var(--c),0 0 20px color-mix(in srgb,var(--c) 16%,transparent);transform:translateY(-2px)}
+.scopebox.global{--c:var(--global)}.scopebox.block{--c:var(--block)}.scopebox.varenv{--c:var(--varc)}
+.scopebox h3{font-size:13px;margin:0}.scopebox p{font-size:10px;color:var(--muted);line-height:1.45;margin:4px 0 0}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--c)}.title{display:flex;gap:7px;align-items:center;margin-bottom:5px}
+.arrow{display:grid;place-items:center;color:#657e9a;font-size:23px;font-weight:900}.arrow.active{color:var(--decision);text-shadow:0 0 12px rgba(79,209,197,.35)}
+.items{display:flex;flex-direction:column;gap:5px;margin-top:9px;min-height:70px}.item{border:1px solid #29405c;border-radius:7px;background:#0d1c2f;padding:6px 7px;font-family:ui-monospace,monospace;font-size:10px;color:#dce8f5;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.item.tdz{color:#ffc0c0;border-color:rgba(255,122,122,.45);background:rgba(255,122,122,.05)}
+.tdz-badge{flex:0 0 auto;padding:3px 6px;border-radius:999px;background:rgba(255,122,122,.13);border:1px solid rgba(255,122,122,.45);color:#ffb3b3;font-size:8px;font-weight:900;letter-spacing:.6px}
+.binding-label{min-width:0;word-break:break-word}
+.decision{margin-top:10px;border:1px solid var(--line);border-radius:14px;padding:11px;background:#081522;display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center}
+.branch{border:1px solid #29405c;border-radius:10px;padding:10px;text-align:center;color:var(--muted);font-size:11px}.branch.active{border-color:var(--decision);color:#eafffc;background:rgba(79,209,197,.07)}
+.diamond{width:70px;height:70px;transform:rotate(45deg);border:2px solid var(--decision);display:grid;place-items:center;margin:auto;background:#0b1727}.diamond span{transform:rotate(-45deg);font-size:10px;font-weight:900;text-align:center}
+.lower{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.console,.explain{border:1px solid var(--line);border-radius:13px;background:#08121f;overflow:hidden}
+.head{padding:8px 10px;border-bottom:1px solid var(--line);font-size:11px;font-weight:900}.console .head{color:var(--console)}
+.body{padding:10px;min-height:100px;color:var(--muted);font-size:11px;line-height:1.6}.console .body{font-family:ui-monospace,monospace;white-space:pre-wrap;color:#dce7f3}
+.controls{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:14px 16px;border-top:1px solid var(--line)}.right{display:flex;gap:9px;flex-wrap:wrap}
+.btn{min-height:43px;padding:9px 15px;border-radius:10px;border:1px solid #2b425e;background:#0d1b2d;color:#e5eef8;font-weight:800;cursor:pointer}.btn.primary{background:linear-gradient(135deg,var(--global),var(--block));color:#07111f;border:0}.btn.prev{border-color:var(--global);background:rgba(77,163,255,.08)}.btn:disabled{opacity:.4;cursor:not-allowed}
+.rules{padding:0 16px 16px;display:grid;grid-template-columns:repeat(4,1fr);gap:9px}.rule{border:1px solid var(--line);border-radius:12px;padding:10px;background:#091522;color:var(--muted);font-size:10px;line-height:1.5}.rule b{display:block;color:#eef5ff;margin-bottom:3px}
+@media(max-width:980px){.work{grid-template-columns:1fr}.hero{flex-direction:column}.top{grid-template-columns:1fr}.progress{width:160px}.rules{grid-template-columns:1fr 1fr}}
+@media(max-width:540px){.rules{grid-template-columns:1fr}.page{width:min(100% - 16px,1380px)}}
+</style>
+</head>
+<body>
+<main class="page">
+<section class="hero">
+  <div>
+    <div class="eyebrow">JavaScript Scope • if / else Interactive Tracer</div>
+    <h1>if / else Block Scope — Creation Phase & Execution Phase</h1>
+    <p class="subtitle">First explain the <b>Creation / Pre-execution Phase</b> with hoisting and TDZ. Then switch to the <b>Execution Phase</b> to trace condition checking, active branch selection, block scope creation, shadowing, and what survives after the block ends.</p>
+  </div>
+  <div class="pill"><span id="phasePill">Creation Phase</span> • Step <span id="sn">1</span> / <span id="st">1</span></div>
+</section>
+
+<div class="note">
+  <strong>Important:</strong> <code>if</code> and <code>else</code> do <b>not</b> create a new Function Execution Context. 
+  They create a new <b>Block Lexical Environment</b> for block-scoped declarations such as <code>let</code> and <code>const</code>. 
+  <code>var</code> stays in the surrounding function/global Variable Environment. 
+  <b>TDZ is not a separate memory box</b>; it is shown directly on the affected lexical binding as an <code>&lt;uninitialized&gt;</code> state.
+</div>
+
+<div class="phase-tabs" aria-label="Phase selection">
+  <button class="phase-tab active" id="creationTab" type="button">1. Creation / Pre-execution Phase</button>
+  <button class="phase-tab" id="executionTab" type="button">2. Execution Phase</button>
+</div>
+
+<div class="phase-summary">
+  <div class="phase-card active" id="creationSummary">
+    <b>Creation / Pre-execution Phase</b>
+    JavaScript prepares bindings before normal execution begins. <code>var</code> declarations are hoisted and initialized to <code>undefined</code>. <code>let</code> bindings are created in the Lexical Environment but remain <code>&lt;uninitialized&gt;</code> and are marked <b>TDZ</b> until their declaration executes.
+  </div>
+  <div class="phase-card" id="executionSummary">
+    <b>Execution Phase</b>
+    JavaScript runs statements top-to-bottom, evaluates the condition, enters only the selected branch, creates the active block lexical environment, resolves shadowed variables, and removes the block scope when the branch ends.
+  </div>
+</div>
+
+<section class="lesson">
+  <div class="top">
+    <div class="stepinfo">
+      <div class="stepno" id="badge">1</div>
+      <div><h2 class="stitle" id="title"></h2><p class="sdesc" id="desc"></p></div>
+    </div>
+    <div class="progress"><span id="bar"></span></div>
+  </div>
+
+  <div class="work">
+    <section class="card">
+      <div class="chead"><strong>Sample Program</strong><span id="phase">Creation Phase</span></div>
+      <pre class="code" id="code"></pre>
+    </section>
+
+    <section class="card">
+      <div class="chead"><strong>Scope & Memory View</strong><span id="scope">Global Scope</span></div>
+      <div class="visual">
+        <div class="scopeflow">
+          <section class="scopebox global" id="globalBox">
+            <div class="title"><span class="dot"></span><h3>Global Execution Context</h3></div>
+            <p>Program-level execution context and outer scope.</p>
+            <div class="items" id="globalItems"></div>
+          </section>
+
+          <div class="arrow" id="arrow1">⇄</div>
+
+          <section class="scopebox block" id="blockBox">
+            <div class="title"><span class="dot"></span><h3>Active Block Lexical Environment</h3></div>
+            <p>Created only for the branch that is actually entered. TDZ is shown as a state on uninitialized let/const bindings.</p>
+            <div class="items" id="blockItems"></div>
+          </section>
+
+          <div class="arrow" id="arrow2">⇄</div>
+
+          <section class="scopebox varenv" id="varBox">
+            <div class="title"><span class="dot"></span><h3>Surrounding Variable Environment</h3></div>
+            <p><code>var</code> declarations belong here, not inside block scope.</p>
+            <div class="items" id="varItems"></div>
+          </section>
+        </div>
+
+        <div class="decision">
+          <div class="branch" id="ifBranch">IF branch<br><b>score >= 50</b></div>
+          <div class="diamond"><span id="condition">?</span></div>
+          <div class="branch" id="elseBranch">ELSE branch<br><b>score &lt; 50</b></div>
+        </div>
+
+        <div class="lower">
+          <section class="console"><div class="head">Console Output</div><div class="body" id="console"></div></section>
+          <section class="explain"><div class="head">What is happening?</div><div class="body" id="explain"></div></section>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="controls">
+    <button class="btn prev" id="prev" type="button">← Previous</button>
+    <div class="right">
+      <button class="btn" id="restart" type="button">Restart</button>
+      <button class="btn primary" id="next" type="button">Next →</button>
+    </div>
+  </div>
+
+  <div class="rules">
+    <div class="rule"><b>if/else does not create a Function Execution Context</b>Only function calls create new function execution contexts.</div>
+    <div class="rule"><b>let / const are block-scoped</b>Each entered block gets its own lexical environment. Uninitialized bindings inside it are shown with a TDZ badge until their declaration executes.</div>
+    <div class="rule"><b>var is not block-scoped</b>A var declared inside if/else belongs to the surrounding function/global variable environment.</div>
+    <div class="rule"><b>Only one branch runs</b>The non-selected branch is never entered, so its runtime initialization never happens.</div>
+  </div>
+</section>
+</main>
+
+<script>
+const program=[
+'let score = 72;',
+'var status;',
+'',
+'if (score >= 50) {',
+'  let message = "Pass";',
+'  const grade = "A";',
+'  var remark = "Good";',
+'  let score = 90; // shadows outer score',
+'  console.log(message, grade, score);',
+'} else {',
+'  let message = "Fail";',
+'  const grade = "F";',
+'  var remark = "Improve";',
+'  console.log(message, grade);',
+'}',
+'',
+'status = remark;',
+'console.log(score, status);'
+];
+
+const steps=[
+{line:0,title:"Create Global Execution Context",desc:"The script starts with one Global Execution Context on the Call Stack.",phase:"Creation Phase",scope:"Global Scope",active:"global",global:["score = <uninitialized>","status = undefined","remark = undefined"],block:[],vars:["status = undefined","remark = undefined"],cond:"?",branch:"",out:"",explain:"During creation, global bindings are prepared. score is a let binding, so it begins uninitialized. status and remark are var bindings and are initialized to undefined."},
+{line:0,title:"score is in the TDZ",desc:"The let binding exists but cannot be read before its declaration executes.",phase:"Creation Phase",scope:"Global Scope",active:"global",global:["score = <TDZ>","status = undefined","remark = undefined"],block:[],vars:["status = undefined","remark = undefined"],cond:"?",branch:"",out:"",explain:"let is hoisted in the sense that its binding exists, but it is not initialized to undefined. Accessing score now would throw ReferenceError."},
+{line:0,title:"Initialize score = 72",desc:"The score binding leaves the TDZ and receives 72.",phase:"Execution Phase",scope:"Global Scope",active:"global",global:["score = 72","status = undefined","remark = undefined"],block:[],vars:["status = undefined","remark = undefined"],cond:"?",branch:"",out:"",explain:"Execution begins. The outer score is now fully initialized."},
+{line:1,title:"Execute var status",desc:"The declaration itself does not create a new binding now; status was already hoisted.",phase:"Execution Phase",scope:"Global Scope",active:"var",global:["score = 72","status = undefined","remark = undefined"],block:[],vars:["status = undefined","remark = undefined"],cond:"?",branch:"",out:"",explain:"The creation phase already initialized status to undefined."},
+{line:3,title:"Evaluate the if condition",desc:"JavaScript evaluates score >= 50 using the outer score value 72.",phase:"Condition Evaluation",scope:"Global Scope",active:"global",global:["score = 72","status = undefined","remark = undefined"],block:[],vars:["status = undefined","remark = undefined"],cond:"72 >= 50\ntrue",branch:"if",out:"",explain:"The condition is true, so JavaScript enters only the if branch. The else branch is skipped."},
+{line:3,title:"Enter IF block",desc:"A new Block Lexical Environment is created for the entered if block.",phase:"Block Entry",scope:"IF Block Scope",active:"block",global:["Outer score = 72","status = undefined","remark = undefined"],block:["message = <TDZ>","grade = <TDZ>","inner score = <TDZ>"],vars:["status = undefined","remark = undefined"],cond:"true",branch:"if",out:"",explain:"message, grade, and the inner score are block-scoped bindings. They are created for this block and initially exist in the TDZ."},
+{line:4,title:'Initialize let message = "Pass"',desc:"message leaves the TDZ and becomes available only inside the IF block.",phase:"IF Block Execution",scope:"IF Block Scope",active:"block",global:["Outer score = 72","status = undefined","remark = undefined"],block:['message = "Pass"',"grade = <TDZ>","inner score = <TDZ>"],vars:["status = undefined","remark = undefined"],cond:"true",branch:"if",out:"",explain:"message is accessible from this point until the end of the if block."},
+{line:5,title:'Initialize const grade = "A"',desc:"grade leaves the TDZ and cannot be reassigned.",phase:"IF Block Execution",scope:"IF Block Scope",active:"block",global:["Outer score = 72","status = undefined","remark = undefined"],block:['message = "Pass"','grade = "A"',"inner score = <TDZ>"],vars:["status = undefined","remark = undefined"],cond:"true",branch:"if",out:"",explain:"grade is block-scoped and exists only in this branch's lexical environment."},
+{line:6,title:'Execute var remark = "Good"',desc:"remark is not stored in the block environment. The surrounding var binding is updated.",phase:"IF Block Execution",scope:"IF Block Scope",active:"var",global:["Outer score = 72","status = undefined",'remark = "Good"'],block:['message = "Pass"','grade = "A"',"inner score = <TDZ>"],vars:["status = undefined",'remark = "Good"'],cond:"true",branch:"if",out:"",explain:"This is the central var-vs-let/const difference in blocks. remark survives after the if block because var is not block-scoped."},
+{line:7,title:"Initialize inner let score = 90",desc:"The block creates a new score binding that shadows the outer score.",phase:"IF Block Execution",scope:"IF Block Scope",active:"block",global:["Outer score = 72","status = undefined",'remark = "Good"'],block:['message = "Pass"','grade = "A"',"inner score = 90"],vars:["status = undefined",'remark = "Good"'],cond:"true",branch:"if",out:"",explain:"Inside the block, score now resolves to 90. The outer score = 72 still exists and has not changed."},
+{line:8,title:"Resolve variables for console.log",desc:"message, grade and score are all found in the active IF block lexical environment.",phase:"Scope Resolution",scope:"IF Block Scope",active:"block",global:["Outer score = 72","status = undefined",'remark = "Good"'],block:['message = "Pass"','grade = "A"',"inner score = 90"],vars:["status = undefined",'remark = "Good"'],cond:"true",branch:"if",out:"Pass A 90",explain:"Lexical lookup starts from the current block. Because the block has its own score, the outer score is shadowed for this lookup."},
+{line:9,title:"Exit IF block",desc:"The block lexical environment is no longer active.",phase:"Block Exit",scope:"Global Scope",active:"global",global:["score = 72","status = undefined",'remark = "Good"'],block:[],vars:["status = undefined",'remark = "Good"'],cond:"true",branch:"if",out:"Pass A 90",explain:"message, grade and the inner score are no longer accessible. The outer score becomes visible again. remark remains because it belongs to the var environment."},
+{line:9,title:"ELSE branch is skipped",desc:"Because the IF condition was true, the else block is never entered.",phase:"Branch Skip",scope:"Global Scope",active:"global",global:["score = 72","status = undefined",'remark = "Good"'],block:[],vars:["status = undefined",'remark = "Good"'],cond:"true",branch:"if",out:"Pass A 90",explain:"The else branch's let/const declarations are never initialized because that block is not entered. Its var assignment remark = \"Improve\" also never executes."},
+{line:16,title:"Assign status = remark",desc:'remark survived the block and currently contains "Good".',phase:"Execution Phase",scope:"Global Scope",active:"var",global:["score = 72",'status = "Good"','remark = "Good"'],block:[],vars:['status = "Good"','remark = "Good"'],cond:"true",branch:"if",out:"Pass A 90",explain:"The global/function-scoped var remark is still available, so status receives the same value."},
+{line:17,title:"Final console.log",desc:"The outer score and status are printed.",phase:"Execution Phase",scope:"Global Scope",active:"global",global:["score = 72",'status = "Good"','remark = "Good"'],block:[],vars:['status = "Good"','remark = "Good"'],cond:"true",branch:"if",out:"Pass A 90\n72 Good",explain:"The inner score = 90 disappeared with the block environment. The surviving outer score remains 72."},
+{line:17,title:"Program complete",desc:"Only global/function-scoped surviving bindings remain reachable.",phase:"Complete",scope:"Global Scope",active:"global",global:["score = 72",'status = "Good"','remark = "Good"'],block:[],vars:['status = "Good"','remark = "Good"'],cond:"true",branch:"if",out:"Pass A 90\n72 Good",explain:"This example shows the exact difference between block lexical environments and function/global execution contexts."}
+];
+
+let i=0;
+let currentPhase="creation";
+const $=id=>document.getElementById(id);
+
+function isCreationStep(step){
+  return step.phase==="Creation Phase";
+}
+function getPhaseSteps(){
+  return currentPhase==="creation"
+    ? steps.filter(isCreationStep)
+    : steps.filter(step=>!isCreationStep(step));
+}
+
+function renderCode(line){const el=$("code");el.innerHTML="";program.forEach((v,n)=>{const s=document.createElement("span");s.className="line"+(n===line?" active":"");s.textContent=(n+1).toString().padStart(2," ")+"  "+v;el.appendChild(s)})}
+function fill(id,arr){
+  const el=$(id);
+  el.innerHTML="";
+  (arr||[]).forEach(v=>{
+    const isTdz=String(v).includes("TDZ") || String(v).includes("<uninitialized>");
+    const d=document.createElement("div");
+    d.className="item"+(isTdz?" tdz":"");
+
+    const label=document.createElement("span");
+    label.className="binding-label";
+    label.textContent=String(v).replace(" = <TDZ>"," = <uninitialized>");
+
+    d.appendChild(label);
+
+    if(isTdz){
+      const badge=document.createElement("span");
+      badge.className="tdz-badge";
+      badge.textContent="TDZ";
+      d.appendChild(badge);
+    }
+    el.appendChild(d);
+  });
+}
+function render(){
+ const phaseSteps=getPhaseSteps();
+ if(i>=phaseSteps.length) i=Math.max(0, phaseSteps.length-1);
+ const s=phaseSteps[i];
+
+ $("sn").textContent=i+1;
+ $("st").textContent=phaseSteps.length;
+ $("badge").textContent=i+1;
+ $("title").textContent=s.title;
+ $("desc").textContent=s.desc;
+ $("phase").textContent=s.phase;
+ $("scope").textContent=s.scope;
+ $("phasePill").textContent=currentPhase==="creation" ? "Creation Phase" : "Execution Phase";
+ $("bar").style.width=((i+1)/phaseSteps.length*100)+"%";
+
+ renderCode(s.line);
+ fill("globalItems",s.global);
+ fill("blockItems",s.block);
+ fill("varItems",s.vars);
+ $("condition").textContent=s.cond;
+ $("console").textContent=s.out||"(no output yet)";
+ $("explain").textContent=s.explain;
+
+ $("globalBox").classList.toggle("active",s.active==="global");
+ $("blockBox").classList.toggle("active",s.active==="block");
+ $("varBox").classList.toggle("active",s.active==="var");
+ $("arrow1").classList.toggle("active",s.active==="block");
+ $("arrow2").classList.toggle("active",s.active==="var");
+ $("ifBranch").classList.toggle("active",s.branch==="if");
+ $("elseBranch").classList.toggle("active",s.branch==="else");
+
+ $("creationTab").classList.toggle("active",currentPhase==="creation");
+ $("executionTab").classList.toggle("active",currentPhase==="execution");
+ $("creationSummary").classList.toggle("active",currentPhase==="creation");
+ $("executionSummary").classList.toggle("active",currentPhase==="execution");
+
+ $("prev").disabled=i===0;
+ $("next").disabled=i===phaseSteps.length-1;
+ $("next").textContent=i===phaseSteps.length-1
+   ? (currentPhase==="creation" ? "Creation Complete ✓" : "Execution Complete ✓")
+   : "Next →";
+}
+
+function switchPhase(phase){
+  currentPhase=phase;
+  i=0;
+  render();
+}
+$("next").addEventListener("click",()=>{
+  const phaseSteps=getPhaseSteps();
+  if(i<phaseSteps.length-1){i++;render();}
+});
+$("prev").addEventListener("click",()=>{if(i>0){i--;render();}});
+$("restart").addEventListener("click",()=>{i=0;render();});
+$("creationTab").addEventListener("click",()=>switchPhase("creation"));
+$("executionTab").addEventListener("click",()=>switchPhase("execution"));
+document.addEventListener("keydown",e=>{
+  const phaseSteps=getPhaseSteps();
+  if(e.key==="ArrowRight"&&i<phaseSteps.length-1){i++;render();}
+  if(e.key==="ArrowLeft"&&i>0){i--;render();}
+});
+render();
+</script>
+</body>
+</html>
